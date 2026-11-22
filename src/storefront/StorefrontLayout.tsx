@@ -222,6 +222,7 @@ export default function StorefrontLayout() {
   const [wishlistOpen, setWishlistOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchHighlightIndex, setSearchHighlightIndex] = useState(-1);
   const [wishlist, setWishlist] = useState<number[]>([]);
 
   // Load cart and wishlist from localStorage on mount and when customer changes
@@ -508,9 +509,11 @@ export default function StorefrontLayout() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    const currentPath = window.location.pathname;
-    if (currentPath !== '/' && !currentPath.startsWith('/collection')) {
-      navigate('/');
+    if (searchQuery.trim()) {
+      navigate(`/collection/all?search=${encodeURIComponent(searchQuery.trim())}`);
+      setSearchQuery('');
+      setMobileSearchOpen(false);
+      setSearchHighlightIndex(-1);
     }
   };
 
@@ -603,20 +606,49 @@ export default function StorefrontLayout() {
                   type="text"
                   placeholder="Search products, brands, categories..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => { setSearchQuery(e.target.value); setSearchHighlightIndex(-1); }}
                   style={{ fontSize: '16px' }}
+                  onKeyDown={(e) => {
+                    const q = searchQuery.trim();
+                    if (!q) return;
+                    const suggestions = config.products
+                      .filter(p => p.published && (
+                        p.name.toLowerCase().includes(q.toLowerCase()) ||
+                        p.category.toLowerCase().includes(q.toLowerCase()) ||
+                        (p.brand && p.brand.toLowerCase().includes(q.toLowerCase())) ||
+                        (p.sku && p.sku.toLowerCase().includes(q.toLowerCase()))
+                      )).slice(0, 8);
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setSearchHighlightIndex(prev => Math.min(prev + 1, suggestions.length - 1));
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setSearchHighlightIndex(prev => Math.max(prev - 1, -1));
+                    } else if (e.key === 'Enter' && searchHighlightIndex >= 0 && suggestions[searchHighlightIndex]) {
+                      e.preventDefault();
+                      const p = suggestions[searchHighlightIndex];
+                      navigate(`/product/${p.slug || p.id}`);
+                      setSearchQuery('');
+                      setMobileSearchOpen(false);
+                      setSearchHighlightIndex(-1);
+                    } else if (e.key === 'Escape') {
+                      setSearchQuery('');
+                      setMobileSearchOpen(false);
+                      setSearchHighlightIndex(-1);
+                    }
+                  }}
                 />
                 <button
                   type="button"
                   className="store-search-close-btn"
-                  onClick={() => { setMobileSearchOpen(false); setSearchQuery(''); }}
+                  onClick={() => { setMobileSearchOpen(false); setSearchQuery(''); setSearchHighlightIndex(-1); }}
                   title="Close Search"
                 >
                   <X size={20} />
                 </button>
 
                 {/* Search Suggestions Dropdown */}
-                {searchQuery.trim().length >= 2 && (() => {
+                {searchQuery.trim().length >= 1 && (() => {
                   const q = searchQuery.toLowerCase().trim();
                   const suggestions = config.products
                     .filter(p => p.published && (
@@ -625,45 +657,83 @@ export default function StorefrontLayout() {
                       (p.brand && p.brand.toLowerCase().includes(q)) ||
                       (p.sku && p.sku.toLowerCase().includes(q))
                     ))
-                    .slice(0, 6);
+                    .slice(0, 8);
+
+                  // Helper: highlight matched text
+                  const highlight = (text: string) => {
+                    const idx = text.toLowerCase().indexOf(q);
+                    if (idx === -1) return <span>{text}</span>;
+                    return (
+                      <>
+                        {text.slice(0, idx)}
+                        <span className="store-search-highlight">{text.slice(idx, idx + q.length)}</span>
+                        {text.slice(idx + q.length)}
+                      </>
+                    );
+                  };
+
+                  // Helper: image URL
+                  const getImageUrl = (img: string) => {
+                    if (!img) return '/placeholder-product.jpg';
+                    if (img.startsWith('http')) return img;
+                    return `https://gazisports24.com/uploads/${img.replace(/^\/?(uploads\/)?/, '')}`;
+                  };
 
                   return (
                     <div className="store-search-suggestions">
                       {suggestions.length > 0 ? (
                         <>
                           <div className="store-search-suggestions-title">
-                            {suggestions.length} {suggestions.length === 1 ? 'product' : 'products'} found
+                            <span className="store-search-count-badge">{suggestions.length}</span>
+                            {suggestions.length === 1 ? ' product found' : ' products found'}
                           </div>
-                          {suggestions.map((product) => (
+                          {suggestions.map((product, idx) => (
                             <div
                               key={product.id}
-                              className="store-search-suggestion-item"
+                              className={`store-search-suggestion-item${searchHighlightIndex === idx ? ' store-search-suggestion-active' : ''}`}
+                              onMouseEnter={() => setSearchHighlightIndex(idx)}
                               onClick={() => {
                                 navigate(`/product/${product.slug || product.id}`);
                                 setSearchQuery('');
                                 setMobileSearchOpen(false);
+                                setSearchHighlightIndex(-1);
                               }}
                             >
-                              <img
-                                src={product.image}
-                                alt={product.name}
-                                className="store-search-suggestion-img"
-                              />
+                              <div className="store-search-suggestion-img-wrap">
+                                <img
+                                  src={getImageUrl(product.image)}
+                                  alt={product.name}
+                                  className="store-search-suggestion-img"
+                                  onError={(e) => { (e.target as HTMLImageElement).src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" fill="%23f1f5f9"/><text x="50%" y="50%" text-anchor="middle" dy=".3em" fill="%2394a3b8" font-size="18">🏃</text></svg>'; }}
+                                />
+                              </div>
                               <div className="store-search-suggestion-info">
-                                <div className="store-search-suggestion-name">{product.name}</div>
+                                <div className="store-search-suggestion-name">{highlight(product.name)}</div>
                                 <div className="store-search-suggestion-meta">
-                                  {product.category} {product.brand ? `• ${product.brand}` : ''}
+                                  <span className="store-search-cat-badge">{product.category}</span>
+                                  {product.brand ? <span>• {product.brand}</span> : null}
                                 </div>
                               </div>
                               <div className="store-search-suggestion-price">
-                                ৳{product.price}
+                                <span className="store-search-taka">৳</span>{product.price.toLocaleString()}
                               </div>
                             </div>
                           ))}
+                          <div className="store-search-see-all" onClick={() => {
+                            navigate(`/collection/all?search=${encodeURIComponent(searchQuery.trim())}`);
+                            setSearchQuery('');
+                            setMobileSearchOpen(false);
+                            setSearchHighlightIndex(-1);
+                          }}>
+                            <Search size={13} />
+                            See all results for "<strong>{searchQuery}</strong>"
+                          </div>
                         </>
                       ) : (
                         <div className="store-search-no-results">
-                          No products found for "{searchQuery}"
+                          <div className="store-search-no-results-icon">🔍</div>
+                          <div>No products found for "<strong>{searchQuery}</strong>"</div>
+                          <div className="store-search-no-results-hint">Try different keywords</div>
                         </div>
                       )}
                     </div>
