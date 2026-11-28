@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Package, Search, Plus, Download, Edit, Trash2, AlertCircle, Grid, List as ListIcon, X, RefreshCw, CheckCircle, Upload, ChevronLeft, ChevronRight, Share2, Copy, Check, ExternalLink } from 'lucide-react';
 import { useStorefrontConfig, type ProductConfig } from '../../store/storefrontConfig';
 import { convertToWebP } from '../../utils/imageCdn';
@@ -57,6 +57,26 @@ export default function Products() {
   const [customInput, setCustomInput] = useState('');
 
   const perPage = viewMode === 'list' ? 12 : 8;
+
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      const fresh = await forceFetchProductsFromBackend();
+      if (fresh && fresh.length > 0) {
+        setConfig(prev => ({ ...prev, products: fresh }));
+      }
+    } catch (e) {
+      console.warn('Failed to refresh products:', e);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    handleRefresh();
+  }, []);
 
   const categoryNames = useMemo(() => {
     return config.categories.map(c => c.name);
@@ -475,6 +495,16 @@ export default function Products() {
           <p className="page-subtitle">Manage inventory, pricing, and product catalogs</p>
         </div>
         <div className="page-header-actions">
+          <button
+            className="btn btn-secondary"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            title="Sync products from database"
+            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+          >
+            <RefreshCw size={15} style={isRefreshing ? { animation: 'spin 0.8s linear infinite' } : {}} />
+            <span>{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
+          </button>
           <button className="btn btn-secondary" onClick={() => setShowCatalogModal(true)} style={{ borderColor: 'rgba(24, 119, 242, 0.4)', color: '#1877F2' }}><Share2 size={16} /> Meta Catalog</button>
           <button className="btn btn-secondary" onClick={() => setShowBulkModal(true)}><Download size={16} /> Bulk Upload</button>
           <button className="btn btn-primary" onClick={openAddEditor}><Plus size={16} /> Add Product</button>
