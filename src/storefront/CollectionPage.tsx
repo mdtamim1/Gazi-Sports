@@ -103,8 +103,8 @@ export default function CollectionPage() {
   const [localSearch, setLocalSearch] = useState('');
   const [priceFilterMin, setPriceFilterMin] = useState(0);
   const [appliedPriceMin, setAppliedPriceMin] = useState(0);
-  const [priceFilterMax, setPriceFilterMax] = useState(30000);
-  const [appliedPriceMax, setAppliedPriceMax] = useState(30000);
+  const [priceFilterMax, setPriceFilterMax] = useState<number | null>(null);
+  const [appliedPriceMax, setAppliedPriceMax] = useState<number | null>(null);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
 
   const products = config.products.filter(p => p.published);
@@ -158,6 +158,14 @@ export default function CollectionPage() {
     .map(id => products.find(p => String(p.id) === String(id)))
     .filter(Boolean) as any[];
 
+  // Dynamic maximum price for the collection
+  const maxCollectionPrice = collectionProducts.length > 0
+    ? Math.max(...collectionProducts.map(p => Number(p.price) || 0))
+    : 30000;
+  const sliderMaxPrice = Math.max(Math.ceil(maxCollectionPrice / 5000) * 5000, 10000);
+  const currentPriceFilterMax = priceFilterMax !== null ? priceFilterMax : sliderMaxPrice;
+  const isPriceFilterApplied = appliedPriceMin > 0 || (appliedPriceMax !== null && appliedPriceMax < sliderMaxPrice);
+
   // All unique brands in this collection
   const allBrands = Array.from(
     new Set(collectionProducts.map(p => p.brand).filter(Boolean))
@@ -205,8 +213,8 @@ export default function CollectionPage() {
     setSelectedBrands([]);
     setPriceFilterMin(0);
     setAppliedPriceMin(0);
-    setPriceFilterMax(30000);
-    setAppliedPriceMax(30000);
+    setPriceFilterMax(null);
+    setAppliedPriceMax(null);
     const container = document.querySelector('.storefront-scroll-container');
     if (container) container.scrollTop = 0;
     window.scrollTo(0, 0);
@@ -255,7 +263,11 @@ export default function CollectionPage() {
       (p.description && p.description.toLowerCase().includes(activeSearch))
     );
   }
-  filteredProducts = filteredProducts.filter(p => p.price >= appliedPriceMin && p.price <= appliedPriceMax);
+  if (isPriceFilterApplied) {
+    filteredProducts = filteredProducts.filter(p => 
+      p.price >= appliedPriceMin && (appliedPriceMax === null || p.price <= appliedPriceMax)
+    );
+  }
   if (selectedBrands.length > 0) {
     filteredProducts = filteredProducts.filter(p => p.brand && selectedBrands.includes(p.brand));
   }
@@ -267,7 +279,7 @@ export default function CollectionPage() {
 
   const isPromoCollection = !!(navLink.timerEnabled && navLink.timerEndDate);
 
-  const hasActiveFilters = selectedBrands.length > 0 || appliedPriceMin > 0 || appliedPriceMax < 30000 || localSearch;
+  const hasActiveFilters = selectedBrands.length > 0 || isPriceFilterApplied || !!localSearch;
 
   const renderProductCard = (product: any) => {
     const isJersey = product.category && (product.category.toLowerCase() === 'jersey' || product.category.toLowerCase() === 'jerseys');
@@ -393,16 +405,16 @@ export default function CollectionPage() {
           <div className="fsp-section-title">Price Range</div>
           <div className="price-slider-wrapper-v2">
             <DualRangeSlider
-              min={0} max={30000}
-              valueMin={priceFilterMin} valueMax={priceFilterMax}
+              min={0} max={sliderMaxPrice}
+              valueMin={priceFilterMin} valueMax={currentPriceFilterMax}
               onChangeMin={setPriceFilterMin} onChangeMax={setPriceFilterMax}
             />
           </div>
           <div className="fsp-price-labels">
             <span>৳{priceFilterMin.toLocaleString()}</span>
-            <span>৳{priceFilterMax.toLocaleString()}</span>
+            <span>৳{currentPriceFilterMax.toLocaleString()}</span>
           </div>
-          <button className="fsp-apply-btn" onClick={() => { setAppliedPriceMin(priceFilterMin); setAppliedPriceMax(priceFilterMax); }}>
+          <button className="fsp-apply-btn" onClick={() => { setAppliedPriceMin(priceFilterMin); setAppliedPriceMax(currentPriceFilterMax); }}>
             Apply Price
           </button>
         </div>
@@ -435,8 +447,8 @@ export default function CollectionPage() {
         )}
 
         {/* Clear All */}
-        {(selectedBrands.length > 0 || appliedPriceMin > 0 || appliedPriceMax < 30000) && (
-          <button className="fsp-clear-btn" onClick={() => { setSelectedBrands([]); setPriceFilterMin(0); setAppliedPriceMin(0); setPriceFilterMax(30000); setAppliedPriceMax(30000); }}>
+        {(selectedBrands.length > 0 || isPriceFilterApplied) && (
+          <button className="fsp-clear-btn" onClick={() => { setSelectedBrands([]); setPriceFilterMin(0); setAppliedPriceMin(0); setPriceFilterMax(null); setAppliedPriceMax(null); }}>
             Clear All Filters
           </button>
         )}
@@ -504,14 +516,14 @@ export default function CollectionPage() {
                 <button onClick={() => setSelectedBrands(selectedBrands.filter(b => b !== brand))}><X size={10} /></button>
               </span>
             ))}
-            {(appliedPriceMin > 0 || appliedPriceMax < 30000) && (
+            {isPriceFilterApplied && (
               <span className="splayd-active-badge">
-                ৳{appliedPriceMin.toLocaleString()} – ৳{appliedPriceMax.toLocaleString()}
-                <button onClick={() => { setPriceFilterMin(0); setAppliedPriceMin(0); setPriceFilterMax(30000); setAppliedPriceMax(30000); }}><X size={10} /></button>
+                ৳{appliedPriceMin.toLocaleString()} – ৳{(appliedPriceMax ?? sliderMaxPrice).toLocaleString()}
+                <button onClick={() => { setPriceFilterMin(0); setAppliedPriceMin(0); setPriceFilterMax(null); setAppliedPriceMax(null); }}><X size={10} /></button>
               </span>
             )}
             {hasActiveFilters && (
-              <button className="splayd-clear-btn" onClick={() => { setSelectedBrands([]); setPriceFilterMin(0); setAppliedPriceMin(0); setPriceFilterMax(30000); setAppliedPriceMax(30000); setLocalSearch(''); }}>
+              <button className="splayd-clear-btn" onClick={() => { setSelectedBrands([]); setPriceFilterMin(0); setAppliedPriceMin(0); setPriceFilterMax(null); setAppliedPriceMax(null); setLocalSearch(''); }}>
                 Clear all
               </button>
             )}
