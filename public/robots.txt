@@ -4,4 +4,4 @@ Disallow: /firoz-84
 Disallow: /admin
 Disallow: /api/
 
-Sitemap: https://gazisports24.com/sitemap.xml
+Sitemap: https://gazisportsonline.com/sitemap.xml
