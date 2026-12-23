@@ -20,6 +20,7 @@ import {
 } from '../../store/storefrontConfig';
 import { convertToWebP } from '../../utils/imageCdn';
 import { uploadMediaToBackend } from '../../services/api';
+import { isCategoryMatch } from '../../utils/storefrontUtils';
 import './storefront-manager.css';
 
 // ============================================================
@@ -151,7 +152,7 @@ export default function StorefrontManager() {
 // ============================================================
 const API_BASE_URL = (() => {
   const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-  return isLocal ? `${window.location.protocol}//${window.location.hostname}:5000/api/v1` : 'https://api.gazisports24.com/api/v1';
+  return isLocal ? `${window.location.protocol}//${window.location.hostname}:5000/api/v1` : (import.meta.env.VITE_API_URL || 'https://api.gazisportsonline.com/api/v1');
 })();
 
 interface PasswordModalState {
@@ -754,7 +755,7 @@ function BannersSection({ config, updateConfig }: SectionProps) {
 
           <div className="sfm-preview-address-bar">
             <span>🔒</span>
-            <span>gazisports24.com</span>
+            <span>gazisportsonline.com</span>
             <span style={{ color: '#10b981', marginLeft: '6px', fontSize: '9px', fontWeight: 700 }}>● LIVE</span>
           </div>
 
@@ -790,7 +791,7 @@ function BannersSection({ config, updateConfig }: SectionProps) {
               </div>
             )}
             <div className="sfm-preview-logo">
-              GAZI <span>SPORTS 24</span>
+              GAZI <span>SPORTS</span>
             </div>
             {viewportMode === 'desktop' ? (
               <div className="sfm-preview-nav-links">
@@ -887,7 +888,7 @@ function BannersSection({ config, updateConfig }: SectionProps) {
 
           {/* Simulated Mini Footer */}
           <div style={{ background: '#0a0e1a', color: '#94a3b8', padding: '16px', textAlign: 'center', fontSize: '0.68rem', marginTop: '16px' }}>
-            © 2026 Gazi Sports 24. All rights reserved.
+            © 2026 Gazi Sports. All rights reserved.
           </div>
         </div>
       </div>
@@ -971,14 +972,17 @@ function CategoriesSection({ config, updateConfig }: SectionProps) {
       return;
     }
 
-    const newCategories = uniqueCategoryNames.map((name, index) => ({
-      id: index + 1,
-      name,
-      icon: 'Grid3X3',
-      count: config.products.filter(p => p.published && p.category === name).length,
-      published: true,
-      sortOrder: index + 1,
-    }));
+    const newCategories = uniqueCategoryNames.map((name, index) => {
+      const displayName = name === 'Fitness Item' ? 'Gym Equipment' : (name === 'Sports Item' ? 'Sports' : name);
+      return {
+        id: index + 1,
+        name: displayName,
+        icon: 'Grid3X3',
+        count: config.products.filter(p => p.published && isCategoryMatch(p.category, displayName)).length,
+        published: true,
+        sortOrder: index + 1,
+      };
+    });
 
     updateConfig('categories', newCategories);
   };
@@ -1060,7 +1064,7 @@ function CategoriesSection({ config, updateConfig }: SectionProps) {
         ) : (
           items.map((cat, idx) => {
           const isJerseyCategory = cat.name.toLowerCase().includes('jersey') || cat.name.toLowerCase().includes('jarsey');
-          const actualCount = config.products.filter(p => p.category === cat.name).length;
+          const actualCount = config.products.filter(p => isCategoryMatch(p.category, cat.name)).length;
           return (
             <div key={cat.id}>
               <div className="sfm-item">
@@ -1886,7 +1890,7 @@ function BrandingSection({ config, updateConfig }: SectionProps) {
               className="sfm-input"
               value={c.shopAddress || ''}
               onChange={e => updateC('shopAddress', e.target.value)}
-              placeholder="e.g. Sector 10, Uttara, Dhaka, Bangladesh"
+              placeholder="e.g. Mirpur 2, National Stadium Gate No 2 , Gazi Sports"
             />
           </div>
           <div className="sfm-form-group full-width">
@@ -1918,7 +1922,7 @@ function BrandingSection({ config, updateConfig }: SectionProps) {
               className="sfm-input" 
               value={c.bkashNumber || ''} 
               onChange={e => updateC('bkashNumber', e.target.value)} 
-              placeholder="e.g. 01700000000" 
+              placeholder="e.g. 01724248584" 
             />
             <div style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', marginTop: '4px' }}>
               Customers will see this number during Checkout when selecting bKash Send Money.
@@ -1933,7 +1937,7 @@ function BrandingSection({ config, updateConfig }: SectionProps) {
               className="sfm-input" 
               value={c.nagadNumber || ''} 
               onChange={e => updateC('nagadNumber', e.target.value)} 
-              placeholder="e.g. 01800000000" 
+              placeholder="e.g. 01724248584" 
             />
             <div style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', marginTop: '4px' }}>
               Customers will see this number during Checkout when selecting Nagad Send Money.

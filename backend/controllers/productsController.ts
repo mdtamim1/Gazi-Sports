@@ -3,11 +3,19 @@ import db from '../config/db';
 import { cacheService } from '../services/cacheService';
 import { logSecurityAction } from '../utils/auditLogger';
 import { generateSitemap } from '../utils/sitemap';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import https from 'https';
 import http from 'http';
+import {
+  isR2Configured,
+  getR2PublicUrl,
+  uploadBufferToR2,
+  existsInR2,
+  getContentTypeFromPath,
+} from '../utils/r2Storage';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -39,23 +47,37 @@ const getUploadsDir = (): string => {
   return uploadsDir;
 };
 
-// Build a branded filename from slug + suffix + extension
-const buildBrandedFilename = (slug: string, suffix: string, extension: string): string =>
-  `gazisports24-${slug}${suffix ? '-' + suffix : ''}.${extension}`;
+// Build a branded filename from slug + suffix + content hash + extension
+const buildBrandedFilename = (slug: string, suffix: string, extension: string, buffer?: Buffer): string => {
+  const shortHash = buffer ? '-' + crypto.createHash('sha1').update(buffer).digest('hex').slice(0, 6) : '';
+  return `gazisports-${slug}${suffix ? '-' + suffix : ''}${shortHash}.${extension}`;
+};
 
-// Compress image buffer to WebP (max 1000px, 78% quality) and save to disk
+// Persist image buffer to Cloudflare R2 when configured, falling back to local disk
+const saveUploadedBuffer = async (filename: string, buffer: Buffer, contentType?: string): Promise<string> => {
+  if (isR2Configured()) {
+    try {
+      return await uploadBufferToR2(`uploads/${filename}`, buffer, contentType);
+    } catch (err) {
+      console.error('Failed to upload product buffer to Cloudflare R2, falling back to disk:', err);
+    }
+  }
+  const uploadsDir = getUploadsDir();
+  fs.writeFileSync(path.join(uploadsDir, filename), buffer);
+  return `/uploads/${filename}`;
+};
+
+// Compress image buffer to WebP (max 1000px, 78% quality) and store in R2 / disk
 const compressAndSaveBuffer = async (buffer: Buffer, slug: string, suffix: string = ''): Promise<string> => {
   try {
     const sharp = await getSharp();
     if (!sharp) return '';
-    const uploadsDir = getUploadsDir();
-    const filename = buildBrandedFilename(slug, suffix, 'webp');
-    const filePath = path.join(uploadsDir, filename);
-    await sharp(buffer)
+    const webpBuffer = await sharp(buffer)
       .resize(1000, 1000, { fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 78, effort: 4 })
-      .toFile(filePath);
-    return `/uploads/${filename}`;
+      .toBuffer();
+    const filename = buildBrandedFilename(slug, suffix, 'webp', webpBuffer);
+    return await saveUploadedBuffer(filename, webpBuffer, 'image/webp');
   } catch (err) {
     console.error('Error compressing image with sharp:', err);
     return '';
@@ -73,10 +95,8 @@ const saveBase64Image = async (base64Str: string, slug: string, suffix: string =
     if (compressedUrl) return compressedUrl;
 
     const extension = matches[1] === 'jpeg' ? 'jpg' : matches[1];
-    const uploadsDir = getUploadsDir();
-    const filename = buildBrandedFilename(slug, suffix, extension);
-    fs.writeFileSync(path.join(uploadsDir, filename), buffer);
-    return `/uploads/${filename}`;
+    const filename = buildBrandedFilename(slug, suffix, extension, buffer);
+    return await saveUploadedBuffer(filename, buffer, `image/${matches[1]}`);
   } catch (err) {
     console.error('Error saving base64 image:', err);
     return base64Str;
@@ -107,11 +127,8 @@ const downloadAndSaveUrl = (url: string, slug: string, suffix: string = ''): Pro
               'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif',
             };
             const extension = extMap[contentType.split(';')[0].trim()] || 'jpg';
-            const uploadsDir = getUploadsDir();
-            const filename = buildBrandedFilename(slug, suffix, extension);
-            const filePath = path.join(uploadsDir, filename);
-            fs.writeFileSync(filePath, buffer);
-            resolve(`/uploads/${filename}`);
+            const filename = buildBrandedFilename(slug, suffix, extension, buffer);
+            resolve(await saveUploadedBuffer(filename, buffer, contentType));
           } catch (err) {
             console.error('Error processing downloaded image buffer:', err);
             resolve(url);
@@ -132,18 +149,36 @@ const downloadAndSaveUrl = (url: string, slug: string, suffix: string = ''): Pro
   });
 };
 
-// Main async helper: process any image value (base64, external URL, or already branded)
+// Main async helper: process any image value (base64, external URL, or already stored)
 const processImageUrl = async (imageVal: string, slug: string, suffix: string = ''): Promise<string> => {
   if (!imageVal) return imageVal;
-  // Already a branded upload on our server — no need to re-process
-  if (imageVal.startsWith('/uploads/gazisports24-') && imageVal.endsWith('.webp')) return imageVal;
+  const r2Base = getR2PublicUrl();
+  // Already stored on Cloudflare R2
+  if (r2Base && imageVal.startsWith(`${r2Base}/`)) return imageVal;
+  // Local /uploads/* path — promote to R2 if configured and present on disk or already in R2
+  if (isR2Configured() && imageVal.startsWith('/uploads/')) {
+    const relKey = imageVal.replace(/^\/+/, '');
+    const localFile = path.resolve(__dirname, '../..', relKey);
+    if (fs.existsSync(localFile)) {
+      try {
+        const buf = fs.readFileSync(localFile);
+        return await uploadBufferToR2(relKey, buf, getContentTypeFromPath(relKey));
+      } catch (err) {
+        console.error('Failed to migrate local upload to R2:', err);
+      }
+    } else if (await existsInR2(relKey)) {
+      return `${r2Base}/${relKey}`;
+    }
+    return imageVal;
+  }
+  // Already a branded upload on local server (when R2 is off)
+  if ((imageVal.startsWith('/uploads/gazisports24-') || imageVal.startsWith('/uploads/gazisports-')) && imageVal.endsWith('.webp')) return imageVal;
   // Base64 image
   if (imageVal.startsWith('data:image/')) return saveBase64Image(imageVal, slug, suffix);
-  // External HTTP/HTTPS URL — download and rename
+  // External HTTP/HTTPS URL — download and store
   if (imageVal.startsWith('http://') || imageVal.startsWith('https://')) {
     return downloadAndSaveUrl(imageVal, slug, suffix);
   }
-  // Already a local /uploads/ path but not branded — return as-is
   return imageVal;
 };
 
@@ -290,7 +325,7 @@ export const getProducts = async (req: Request, res: Response) => {
         };
       });
 
-      cacheService.set(cacheKey, parsedRows, 600).catch(console.error);
+      cacheService.set(cacheKey, parsedRows, 21600).catch(console.error);
       res.json({ status: 'success', data: parsedRows });
     });
   } catch (err) {
@@ -358,7 +393,7 @@ export const getProductById = async (req: Request, res: Response) => {
       // Remove raw GROUP_CONCAT field
       delete resultData.gallery_urls;
 
-      cacheService.set(cacheKey, resultData, 300).catch(console.error);
+      cacheService.set(cacheKey, resultData, 21600).catch(console.error);
       res.json({ status: 'success', data: resultData });
     });
   } catch (err) {
@@ -421,6 +456,9 @@ export const createProduct = async (req: Request, res: Response) => {
               await Promise.all([
                 cacheService.delPattern('products:*').catch(console.error),
                 cacheService.del('products:all').catch(console.error),
+                cacheService.delPattern('seo:product:*').catch(console.error),
+                cacheService.delPattern('feed:*').catch(console.error),
+                cacheService.del('sitemap:xml').catch(console.error),
                 cacheService.del('settings:storefront').catch(console.error),
                 syncStorefrontConfigProducts().catch(console.error)
               ]);
@@ -540,6 +578,9 @@ export const updateProduct = async (req: Request, res: Response) => {
                 cacheService.delPattern('products:*').catch(console.error),
                 cacheService.del('products:all').catch(console.error),
                 cacheService.del(`products:id:${id}`).catch(console.error),
+                cacheService.delPattern('seo:product:*').catch(console.error),
+                cacheService.delPattern('feed:*').catch(console.error),
+                cacheService.del('sitemap:xml').catch(console.error),
                 cacheService.del('settings:storefront').catch(console.error),
                 syncStorefrontConfigProducts().catch(console.error)
               ]);
@@ -628,6 +669,9 @@ export const deleteProduct = (req: Request, res: Response) => {
         cacheService.del('products:all').catch(console.error),
         cacheService.del(`products:id:${id}`).catch(console.error),
         cacheService.del(`products:id:${altId}`).catch(console.error),
+        cacheService.delPattern('seo:product:*').catch(console.error),
+        cacheService.delPattern('feed:*').catch(console.error),
+        cacheService.del('sitemap:xml').catch(console.error),
         cacheService.del('settings:storefront').catch(console.error),
         syncStorefrontConfigProducts().catch(console.error)
       ]);
@@ -646,7 +690,15 @@ export const deleteProduct = (req: Request, res: Response) => {
   });
 };
 
-export const getFacebookFeed = (req: Request, res: Response) => {
+export const getFacebookFeed = async (_req: Request, res: Response) => {
+  const cacheKey = 'feed:facebook_xml';
+  const cachedXml = await cacheService.get<string>(cacheKey);
+  if (cachedXml) {
+    res.header('Content-Type', 'application/xml; charset=utf-8');
+    res.header('Cache-Control', 'public, max-age=3600');
+    return res.send(cachedXml);
+  }
+
   const escapeXml = (unsafe: any): string => {
     if (unsafe === null || unsafe === undefined) return '';
     return String(unsafe).replace(/[&<>'"]/g, (c: string) => {
@@ -681,8 +733,8 @@ export const getFacebookFeed = (req: Request, res: Response) => {
         if (r.image_url) galleryMap[r.product_id].push(r.image_url);
       });
 
-      const domain = process.env.STORE_URL || 'https://gazisports24.com';
-      const storeName = process.env.STORE_NAME || 'Gazi Sports 24';
+      const domain = process.env.STORE_URL || 'https://gazisportsonline.com';
+      const storeName = process.env.STORE_NAME || 'Gazi Sports';
 
       let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
       xml += `<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">\n`;
@@ -752,14 +804,24 @@ export const getFacebookFeed = (req: Request, res: Response) => {
       xml += `  </channel>\n`;
       xml += `</rss>\n`;
 
+      cacheService.set(cacheKey, xml, 21600).catch(() => {});
       res.header('Content-Type', 'application/xml; charset=utf-8');
-      res.header('Cache-Control', 'public, max-age=300'); // 5 minutes cache
+      res.header('Cache-Control', 'public, max-age=3600'); // 1 hour HTTP cache
       res.send(xml);
     });
   });
 };
 
-export const getFacebookCsvFeed = (req: Request, res: Response) => {
+export const getFacebookCsvFeed = async (_req: Request, res: Response) => {
+  const cacheKey = 'feed:facebook_csv';
+  const cachedCsv = await cacheService.get<string>(cacheKey);
+  if (cachedCsv) {
+    res.header('Content-Type', 'text/csv; charset=utf-8');
+    res.header('Content-Disposition', 'inline; filename="facebook-catalog-feed.csv"');
+    res.header('Cache-Control', 'public, max-age=3600');
+    return res.send(cachedCsv);
+  }
+
   const escapeCsv = (str: any): string => {
     if (str === null || str === undefined) return '""';
     const clean = String(str).replace(/"/g, '""').replace(/[\r\n]+/g, ' ');
@@ -786,8 +848,8 @@ export const getFacebookCsvFeed = (req: Request, res: Response) => {
         if (r.image_url) galleryMap[r.product_id].push(r.image_url);
       });
 
-      const domain = process.env.STORE_URL || 'https://gazisports24.com';
-      const storeName = process.env.STORE_NAME || 'Gazi Sports 24';
+      const domain = process.env.STORE_URL || 'https://gazisportsonline.com';
+      const storeName = process.env.STORE_NAME || 'Gazi Sports';
 
       const headers = [
         'id', 'title', 'description', 'availability', 'condition',
@@ -849,9 +911,10 @@ export const getFacebookCsvFeed = (req: Request, res: Response) => {
         csv += row.join(',') + '\n';
       });
 
+      cacheService.set(cacheKey, csv, 21600).catch(() => {});
       res.header('Content-Type', 'text/csv; charset=utf-8');
       res.header('Content-Disposition', 'inline; filename="facebook-catalog-feed.csv"');
-      res.header('Cache-Control', 'public, max-age=300');
+      res.header('Cache-Control', 'public, max-age=3600');
       res.send(csv);
     });
   });

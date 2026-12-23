@@ -29,7 +29,7 @@ export default function Marketing() {
 
   const feedBaseUrl = typeof window !== 'undefined' && window.location.origin.includes('localhost')
     ? window.location.origin
-    : 'https://gazisports24.com';
+    : 'https://gazisportsonline.com';
   const metaXmlUrl = `${feedBaseUrl}/facebook-feed.xml`;
   const metaCsvUrl = `${feedBaseUrl}/facebook-feed.csv`;
   const googleXmlUrl = `${feedBaseUrl}/google-merchant.xml`;

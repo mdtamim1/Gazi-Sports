@@ -21,16 +21,21 @@ export function replaceContactInfo(text: string, contactInfo: { phoneNumber: str
   let result = text;
   
   // Replace Bengali phone number placeholders/hardcoded instances
-  result = result.replace(/০১৭০০০০০০০০/g, formattedPhoneBengali || '০১৭০০০০০০০০');
-  result = result.replace(/01700000000/g, formattedPhone || '01700000000');
+  result = result.replace(/০১৭০০০০০০০০/g, formattedPhoneBengali || '০১৭২৪২৪৮৫৮৪');
+  result = result.replace(/01700000000/g, formattedPhone || '01724248584');
+  result = result.replace(/01321832605/g, formattedPhone || '01724248584');
   
   // Replace WhatsApp instances
-  result = result.replace(/\+৮৮০১৭০০০০০০০০/g, formattedWhatsappBengali ? ('+' + formattedWhatsappBengali) : '+৮৮০১৭০০০০০০০০');
-  result = result.replace(/8801700000000/g, formattedWhatsapp || '8801700000000');
-  result = result.replace(/\+8801700000000/g, formattedWhatsapp ? ('+' + formattedWhatsapp) : '+8801700000000');
+  result = result.replace(/\+৮৮০১৭০০০০০০০০/g, formattedWhatsappBengali ? ('+' + formattedWhatsappBengali) : '+৮৮০১৭২৪২৪৮৫৮৪');
+  result = result.replace(/8801700000000/g, formattedWhatsapp || '8801724248584');
+  result = result.replace(/\+8801700000000/g, formattedWhatsapp ? ('+' + formattedWhatsapp) : '+8801724248584');
+  result = result.replace(/8801321832605/g, formattedWhatsapp || '8801724248584');
+  result = result.replace(/\+8801321832605/g, formattedWhatsapp ? ('+' + formattedWhatsapp) : '+8801724248584');
   
   // Replace emails
-  result = result.replace(/support@vipcommerce\.com/g, email || 'support@vipcommerce.com');
+  result = result.replace(/support@gazisports24\.com/gi, email || 'gazisports24@gmail.com');
+  result = result.replace(/support@gazisportsonline\.com/gi, email || 'gazisports24@gmail.com');
+  result = result.replace(/support@vipcommerce\.com/gi, email || 'gazisports24@gmail.com');
   
   return result;
 }
@@ -77,7 +82,7 @@ export function formatPageContent(text: string): string {
 
 /**
  * Helper to get the correct dynamic WebSocket URL for support chats.
- * Fallbacks to localhost:5000 in dev and api.gazisports24.com in production,
+ * Fallbacks to localhost:5000 in dev and api.gazisportsonline.com in production,
  * but dynamically reads import.meta.env.VITE_API_URL if configured.
  */
 export function getWebSocketUrl(): string {
@@ -90,6 +95,38 @@ export function getWebSocketUrl(): string {
 
   // In production: use the same host as the current page (nginx proxies /ws/chat to backend)
   return `${wsProto}//${window.location.host}/ws/chat`;
+}
+
+/**
+ * Universal flexible category matching helper.
+ * Matches product category in database with storefront/navigation category names,
+ * seamlessly bridging 'Fitness Item' <-> 'Gym Equipment'/'Fitness', 'Sports Item' <-> 'Sports', etc.
+ */
+export function isCategoryMatch(
+  productCategory: string | undefined | null,
+  targetCategory: string | undefined | null
+): boolean {
+  if (!productCategory || !targetCategory) return false;
+  const p = productCategory.trim().toLowerCase();
+  const t = targetCategory.trim().toLowerCase();
+  if (p === t) return true;
+
+  // Fitness / Gym matching: 'fitness item', 'fitness', 'gym', 'gym equipment', 'gym & fitness'
+  const isPFitness = p.includes('fitness') || p.includes('gym');
+  const isTFitness = t.includes('fitness') || t.includes('gym');
+  if (isPFitness && isTFitness) return true;
+
+  // Sports matching: 'sports item', 'sports', 'sport'
+  const isPSport = p.includes('sport');
+  const isTSport = t.includes('sport');
+  if (isPSport && isTSport) return true;
+
+  // Trophy matching: 'trofy', 'trophy'
+  const isPTrofy = p.includes('trof') || p.includes('troph');
+  const isTTrofy = t.includes('trof') || t.includes('troph');
+  if (isPTrofy && isTTrofy) return true;
+
+  return false;
 }
 
 

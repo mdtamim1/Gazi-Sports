@@ -1,4 +1,4 @@
-﻿import sqlite3 from 'sqlite3';
+import sqlite3 from 'sqlite3';
 import mysql from 'mysql2';
 import pg from 'pg';
 import path from 'path';
@@ -145,8 +145,13 @@ function translateSqlForPostgres(sql: string, params: any[] = []): { sql: string
     translatedSql = 'BEGIN';
   }
 
-  if (translatedSql.trim().toUpperCase().startsWith('INSERT INTO ') && !translatedSql.toUpperCase().includes(' RETURNING ')) {
-    translatedSql = translatedSql.trim() + ' RETURNING id';
+  const upperInsert = translatedSql.trim().toUpperCase();
+  if (upperInsert.startsWith('INSERT INTO ') && !upperInsert.includes(' RETURNING ')) {
+    const noIdTablePrefixes = ['INSERT INTO COUPONS', 'INSERT INTO SYSTEM_SETTINGS'];
+    const skipReturningId = noIdTablePrefixes.some((prefix) => upperInsert.startsWith(prefix));
+    if (!skipReturningId) {
+      translatedSql = translatedSql.trim() + ' RETURNING id';
+    }
   }
 
   return { sql: translatedSql, params };
@@ -877,8 +882,8 @@ function initializeDatabase() {
     db.get("SELECT COUNT(*) as count FROM system_settings", (err, row: any) => {
       if (!err && row && row.count === 0) {
         const defaultSettings = [
-          { key: 'site_name', val: 'Gazi Sports 24', group: 'general' },
-          { key: 'site_url', val: 'https://gazisports24.com', group: 'general' },
+          { key: 'site_name', val: 'Gazi Sports', group: 'general' },
+          { key: 'site_url', val: 'https://gazisportsonline.com', group: 'general' },
           { key: 'timezone', val: 'Asia/Dhaka (GMT+6)', group: 'general' },
           { key: 'currency', val: 'BDT (৳)', group: 'general' },
           { key: 'maintenance_mode', val: '0', group: 'general' },

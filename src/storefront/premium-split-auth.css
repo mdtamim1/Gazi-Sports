@@ -1,0 +1,657 @@
+/* =====================================================================
+   GAZI SPORTS — PREMIUM SPLIT-CARD ANIMATED LOGIN & SIGN UP DESIGN
+   ===================================================================== */
+
+.split-auth-viewport {
+  min-height: calc(100vh - 90px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 20px 72px;
+  background: radial-gradient(circle at 20% 20%, #f4f6fb 0%, #eaeff7 55%, #e3e8f2 100%);
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* Soft floating studio bokeh lights behind bezel */
+.split-auth-ambient-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(75px);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.55;
+  animation: splitOrbDrift 16s ease-in-out infinite alternate;
+}
+
+.split-auth-ambient-orb.orb-a {
+  width: 440px;
+  height: 440px;
+  top: -8%;
+  left: -6%;
+  background: radial-gradient(circle, rgba(251, 146, 60, 0.25) 0%, transparent 70%);
+}
+
+.split-auth-ambient-orb.orb-b {
+  width: 500px;
+  height: 500px;
+  bottom: -14%;
+  right: -8%;
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.16) 0%, transparent 70%);
+  animation-delay: -8s;
+}
+
+@keyframes splitOrbDrift {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(28px, 18px) scale(1.08); }
+}
+
+/* Main Obsidian Tablet Bezel Frame */
+.split-auth-frame {
+  width: 100%;
+  max-width: 980px;
+  background: #0d0e11;
+  border-radius: 34px;
+  padding: 13px;
+  position: relative;
+  z-index: 2;
+  box-shadow:
+    0 40px 95px -20px rgba(15, 23, 42, 0.34),
+    0 18px 40px -15px rgba(15, 23, 42, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: splitFrameEnter 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  box-sizing: border-box;
+}
+
+@keyframes splitFrameEnter {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.split-auth-panels {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  min-height: 600px;
+}
+
+/* =====================================================================
+   LEFT PANEL — EDITORIAL SPORTS SHOWCASE CAROUSEL
+   ===================================================================== */
+
+.split-auth-left {
+  flex: 0 0 calc(47% - 6px);
+  position: relative;
+  border-radius: 24px;
+  overflow: hidden;
+  background: #141519;
+  min-height: 600px;
+  isolation: isolate;
+}
+
+.split-slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scale(1.07);
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), transform 5.8s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 1;
+}
+
+.split-slide.active {
+  opacity: 1;
+  transform: scale(1);
+  z-index: 2;
+}
+
+.split-slide-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  display: block;
+}
+
+/* Subtle warm vignette so edges sit seamlessly inside bezel */
+.split-auth-left-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(circle at center, transparent 62%, rgba(13, 14, 17, 0.34) 100%);
+}
+
+/* =====================================================================
+   SIGNATURE CENTER CONCAVE LIQUID BRIDGE + SLIDE INDICATOR DOTS
+   ===================================================================== */
+
+.split-auth-bridge-wrap {
+  position: absolute;
+  left: 47%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 170px;
+  height: 224px;
+  z-index: 10;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.split-auth-bridge-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.split-auth-dots {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  pointer-events: auto;
+  padding: 6px 10px;
+}
+
+.split-auth-dot {
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  height: 6px;
+  width: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.34);
+  transition: width 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s ease, transform 0.2s ease, box-shadow 0.3s ease;
+}
+
+.split-auth-dot:hover {
+  background: rgba(255, 255, 255, 0.7);
+  transform: scale(1.15);
+}
+
+.split-auth-dot.active {
+  width: 22px;
+  background: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+}
+
+/* =====================================================================
+   RIGHT PANEL — WARM CHAMPAGNE TO SUNSET-PEACH AURA & AUTH FORM
+   ===================================================================== */
+
+.split-auth-right {
+  flex: 1;
+  position: relative;
+  border-radius: 24px;
+  overflow: hidden;
+  background:
+    radial-gradient(125% 110% at 88% 45%, #efaa72 0%, #f4c397 38%, #f6dfcb 72%, #f4ece3 100%);
+  padding: 26px 46px 28px 54px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #161514;
+  transition: all 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Subtle moving sunset shimmer mesh inside right panel */
+.split-auth-right::before {
+  content: '';
+  position: absolute;
+  width: 380px;
+  height: 380px;
+  right: -80px;
+  top: 15%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(249, 115, 22, 0.22) 0%, rgba(251, 146, 60, 0.08) 45%, transparent 72%);
+  filter: blur(42px);
+  pointer-events: none;
+  animation: auraBreath 9s ease-in-out infinite alternate;
+  z-index: 0;
+}
+
+@keyframes auraBreath {
+  0% { transform: translate(0, 0) scale(1); opacity: 0.75; }
+  100% { transform: translate(-25px, 20px) scale(1.14); opacity: 1; }
+}
+
+.split-auth-right > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Top Switch Row ("Already have an account? Log In") */
+.split-auth-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-height: 26px;
+  margin-bottom: 14px;
+}
+
+.split-auth-top-prompt {
+  font-size: 0.78rem;
+  color: rgba(22, 21, 20, 0.68);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.split-auth-top-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #111214;
+  cursor: pointer;
+  position: relative;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.split-auth-top-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1.5px;
+  background: #111214;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.split-auth-top-link:hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+/* Main Centered Form Container */
+.split-auth-form-body {
+  width: 100%;
+  max-width: 356px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.split-auth-mode-animate {
+  animation: authContentSwap 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes authContentSwap {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.split-auth-title {
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-size: 1.95rem;
+  font-weight: 700;
+  color: #111214;
+  letter-spacing: -0.025em;
+  line-height: 1.16;
+  margin: 0 0 8px 0;
+}
+
+.split-auth-subtitle {
+  font-size: 0.82rem;
+  color: rgba(22, 21, 20, 0.64);
+  line-height: 1.48;
+  margin: 0 0 22px 0;
+  max-width: 280px;
+}
+
+/* Alerts */
+.split-auth-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-bottom: 14px;
+  animation: authContentSwap 0.3s ease both;
+}
+
+.split-auth-alert.error {
+  background: rgba(220, 38, 38, 0.12);
+  color: #991b1b;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+}
+
+.split-auth-alert.success {
+  background: rgba(22, 163, 74, 0.14);
+  color: #166534;
+  border: 1px solid rgba(22, 163, 74, 0.28);
+}
+
+/* Form & Inputs */
+.split-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.split-auth-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.split-input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.split-input-icon {
+  position: absolute;
+  left: 14px;
+  color: rgba(22, 21, 20, 0.52);
+  pointer-events: none;
+  transition: color 0.22s ease, transform 0.22s ease;
+  z-index: 1;
+}
+
+.split-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px 0 40px;
+  border-radius: 11px;
+  border: 1px solid rgba(22, 21, 20, 0.14);
+  background: rgba(255, 255, 255, 0.26);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #111214;
+  font-size: 0.84rem;
+  font-weight: 500;
+  outline: none;
+  transition: border-color 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease, transform 0.2s ease;
+  box-sizing: border-box;
+}
+
+.split-input.has-toggle {
+  padding-right: 40px;
+}
+
+.split-input::placeholder {
+  color: rgba(22, 21, 20, 0.5);
+  font-weight: 400;
+}
+
+.split-input:hover {
+  background: rgba(255, 255, 255, 0.38);
+  border-color: rgba(22, 21, 20, 0.24);
+}
+
+.split-input:focus {
+  background: rgba(255, 255, 255, 0.62);
+  border-color: #111214;
+  box-shadow: 0 6px 20px -6px rgba(17, 18, 20, 0.16), 0 0 0 3px rgba(17, 18, 20, 0.08);
+}
+
+.split-input-group:focus-within .split-input-icon {
+  color: #111214;
+  transform: scale(1.06);
+}
+
+.split-eye-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: rgba(22, 21, 20, 0.54);
+  cursor: pointer;
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.split-eye-btn:hover {
+  color: #111214;
+  background: rgba(17, 18, 20, 0.07);
+}
+
+/* Primary Solid Black CTA Button */
+.split-submit-btn {
+  width: 100%;
+  height: 46px;
+  margin-top: 4px;
+  border: none;
+  border-radius: 11px;
+  background: #121214;
+  color: #ffffff;
+  font-size: 0.87rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 12px 26px -8px rgba(18, 18, 20, 0.45);
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.split-submit-btn:hover:not(:disabled) {
+  background: #000000;
+  transform: translateY(-1.5px);
+  box-shadow: 0 16px 32px -8px rgba(18, 18, 20, 0.58);
+}
+
+.split-submit-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.99);
+}
+
+.split-submit-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.split-submit-arrow {
+  position: absolute;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.split-submit-btn:hover:not(:disabled) .split-submit-arrow {
+  transform: translateX(4px);
+}
+
+/* Sheen animation across CTA button */
+.split-submit-sheen {
+  position: absolute;
+  top: 0;
+  left: -80%;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+  transform: skewX(-18deg);
+  animation: splitBtnSheen 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes splitBtnSheen {
+  0%, 40% { left: -80%; }
+  100% { left: 150%; }
+}
+
+/* Divider ("or continue with") */
+.split-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0 16px;
+}
+
+.split-auth-divider-line {
+  flex: 1;
+  height: 1px;
+  background: rgba(22, 21, 20, 0.13);
+}
+
+.split-auth-divider-text {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: rgba(22, 21, 20, 0.58);
+  white-space: nowrap;
+}
+
+/* Google Auth Container (matches glass translucent chip style) */
+.split-google-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.split-google-card {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(22, 21, 20, 0.12);
+  padding: 2px;
+  box-sizing: border-box;
+  overflow: hidden;
+  transition: background 0.22s ease, border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.split-google-card:hover {
+  background: rgba(255, 255, 255, 0.65);
+  border-color: rgba(22, 21, 20, 0.24);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -8px rgba(18, 18, 20, 0.18);
+}
+
+/* Terms & Legal Caption */
+.split-auth-legal {
+  margin-top: 20px;
+  text-align: center;
+  font-size: 0.71rem;
+  color: rgba(22, 21, 20, 0.6);
+  line-height: 1.5;
+}
+
+.split-auth-legal a {
+  color: #111214;
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(17, 18, 20, 0.28);
+  transition: border-color 0.2s ease;
+}
+
+.split-auth-legal a:hover {
+  border-bottom-color: #111214;
+}
+
+/* =====================================================================
+   RESPONSIVE DESIGN (TABLET & MOBILE)
+   ===================================================================== */
+
+@media (max-width: 900px) {
+  .split-auth-viewport {
+    padding: 20px 14px 48px;
+  }
+
+  .split-auth-frame {
+    max-width: 500px;
+    border-radius: 26px;
+    padding: 10px;
+  }
+
+  .split-auth-panels {
+    flex-direction: column;
+    min-height: auto;
+    gap: 10px;
+  }
+
+  .split-auth-left {
+    flex: none;
+    height: 230px;
+    min-height: 230px;
+    border-radius: 18px;
+  }
+
+  /* Transform bridge into sleek horizontal bottom-notch pill bar on mobile */
+  .split-auth-bridge-wrap {
+    position: relative;
+    left: auto;
+    top: auto;
+    transform: none;
+    width: auto;
+    height: auto;
+    margin: -22px auto -12px;
+    padding: 4px 14px;
+    border-radius: 999px;
+    background: #0d0e11;
+    border: 2px solid #0d0e11;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  }
+
+  .split-auth-bridge-svg {
+    display: none;
+  }
+
+  .split-auth-right {
+    border-radius: 18px;
+    padding: 24px 22px 24px;
+  }
+
+  .split-auth-title {
+    font-size: 1.65rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .split-auth-row-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .split-auth-left {
+    height: 200px;
+    min-height: 200px;
+  }
+
+  .split-auth-right {
+    padding: 20px 16px 22px;
+  }
+}

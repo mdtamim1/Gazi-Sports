@@ -5,6 +5,12 @@ import db from '../config/db';
 import { logSecurityAction } from '../utils/auditLogger';
 import { generateSitemap } from '../utils/sitemap';
 import { cacheService } from '../services/cacheService';
+import {
+  isR2Configured,
+  uploadBufferToR2,
+  offloadBase64ImagesInObject,
+  getContentTypeFromPath,
+} from '../utils/r2Storage';
 
 const keyMapToCamel: Record<string, string> = {
   site_name: 'siteName',
@@ -63,8 +69,8 @@ export const getSettings = (req: Request, res: Response) => {
 
     const settingsObj: Record<string, any> = {
       // default fallbacks for safety
-      siteName: 'Gazi Sports 24',
-      siteUrl: 'https://gazisports24.com',
+      siteName: 'Gazi Sports',
+      siteUrl: 'https://gazisportsonline.com',
       timezone: 'Asia/Dhaka (GMT+6)',
       currency: 'BDT (৳)',
       maintenanceMode: false,
@@ -234,7 +240,7 @@ export const getStorefrontSettings = async (req: Request, res: Response) => {
       }
       try {
         const data = JSON.parse(row.setting_value);
-        cacheService.set(cacheKey, data, 600).catch(() => {});
+        cacheService.set(cacheKey, data, 21600).catch(() => {});
         res.json({ status: 'success', data });
       } catch {
         res.status(500).json({ status: 'error', message: 'Failed to parse storefront settings' });
@@ -278,7 +284,7 @@ export const updateStorefrontSettings = (req: Request, res: Response) => {
   db.get(
     "SELECT setting_value FROM system_settings WHERE setting_key = 'storefront_config'",
     [],
-    (readErr, row: any) => {
+    async (readErr, row: any) => {
       let currentConfig: any = {};
       if (!readErr && row && row.setting_value) {
         try { currentConfig = JSON.parse(row.setting_value); } catch {}
@@ -286,7 +292,9 @@ export const updateStorefrontSettings = (req: Request, res: Response) => {
 
       // Deep merge: incoming changes applied on top of current without erasing untouched fields
       const mergedConfig = deepMergeConfigs(currentConfig, req.body);
-      const configString = JSON.stringify(mergedConfig);
+      // Offload any embedded data:image/* base64 banners/icons to Cloudflare R2
+      const optimizedConfig = await offloadBase64ImagesInObject(mergedConfig, 'uploads/storefront');
+      const configString = JSON.stringify(optimizedConfig);
 
       db.run(
         "INSERT OR REPLACE INTO system_settings (setting_key, setting_value, group_name, is_public) VALUES ('storefront_config', ?, 'storefront', 1)",
@@ -298,6 +306,7 @@ export const updateStorefrontSettings = (req: Request, res: Response) => {
           }
           // Invalidate memory cache immediately
           cacheService.del('settings:storefront').catch(() => {});
+          cacheService.del('sitemap:xml').catch(() => {});
           const actor = (req as any).user;
           // Task 2: log with before/after snapshot for full audit trail
           logSecurityAction(
@@ -307,9 +316,9 @@ export const updateStorefrontSettings = (req: Request, res: Response) => {
             'Storefront layout configuration updated',
             req,
             currentConfig,
-            mergedConfig
+            optimizedConfig
           );
-          res.json({ status: 'success', message: 'Storefront settings updated successfully' });
+          res.json({ status: 'success', message: 'Storefront settings updated successfully', data: optimizedConfig });
           generateSitemap().catch(console.error);
         }
       );
@@ -333,6 +342,7 @@ export const uploadMedia = async (req: Request, res: Response) => {
       const mime = matches[1].toLowerCase();
       if (mime.includes('webm')) ext = 'webm';
       else if (mime.includes('mp4')) ext = 'mp4';
+      else if (mime.includes('svg')) ext = 'svg';
       else if (mime.includes('png')) ext = 'png';
       else if (mime.includes('jpeg') || mime.includes('jpg')) ext = 'jpg';
       else if (mime.includes('webp')) ext = 'webp';
@@ -345,15 +355,41 @@ export const uploadMedia = async (req: Request, res: Response) => {
       return res.status(400).json({ status: 'error', message: 'File too large. Maximum size is 50MB.' });
     }
 
+    // Optimize raster image uploads to WebP cleanly before pushing to R2
+    if (ext === 'png' || ext === 'jpg' || ext === 'webp') {
+      try {
+        const sharpMod = await import('sharp');
+        const sharp = (sharpMod as any).default || sharpMod;
+        buffer = await sharp(buffer)
+          .resize(1920, 1920, { fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: 84, effort: 4 })
+          .toBuffer();
+        ext = 'webp';
+      } catch {
+        // Keep original buffer & extension if sharp fails
+      }
+    }
+
+    const baseNameSlug = (filename ? String(filename).replace(/\.[^.]+$/, '') : 'hero')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 40) || 'hero';
+    const safeFilename = `${baseNameSlug}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${ext}`;
+
+    if (isR2Configured()) {
+      const r2Key = `uploads/media/${safeFilename}`;
+      const r2Url = await uploadBufferToR2(r2Key, buffer, getContentTypeFromPath(r2Key));
+      return res.json({ status: 'success', url: r2Url });
+    }
+
     const baseUploads = path.resolve(process.cwd(), 'uploads');
     const uploadsDir = path.join(baseUploads, 'media');
     if (!fs.existsSync(uploadsDir)) {
       fs.mkdirSync(uploadsDir, { recursive: true });
     }
 
-    const safeFilename = `hero-${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${ext}`;
     const filePath = path.join(uploadsDir, safeFilename);
-
     fs.writeFileSync(filePath, buffer);
 
     const publicUrl = `/uploads/media/${safeFilename}`;

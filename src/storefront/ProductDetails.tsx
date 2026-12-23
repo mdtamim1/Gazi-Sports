@@ -809,7 +809,7 @@ export default function ProductDetails() {
     <div className="pdp-container">
       <SEOMeta 
         title={`${product.name} Price in Bangladesh | Buy Online`} 
-        description={product.description ? `${product.name} Price in Bangladesh. ${product.description.replace(/<[^>]*>/g, '').slice(0, 130)}...` : `Buy ${product.name} at best price in Bangladesh. High quality gym & sports equipment with fast cash on delivery from Gazi Sports 24.`}
+        description={product.description ? `${product.name} Price in Bangladesh. ${product.description.replace(/<[^>]*>/g, '').slice(0, 130)}...` : `Buy ${product.name} at best price in Bangladesh. High quality gym & sports equipment with fast cash on delivery from Gazi Sports.`}
         image={product.image}
         slug={`product/${product.id}`}
         type="product"
@@ -817,7 +817,7 @@ export default function ProductDetails() {
         originalPrice={getActiveOriginalPrice()}
         inStock={product.inStock !== false && (product.stock === undefined || product.stock > 0)}
         sku={product.sku || `GAZI-${product.id}`}
-        brand={product.brand || 'Gazi Sports 24'}
+        brand={product.brand || 'Gazi Sports'}
         rating={product.rating || 5.0}
         reviewCount={product.reviews || 12}
       />

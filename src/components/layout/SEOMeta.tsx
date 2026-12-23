@@ -23,23 +23,23 @@ interface SEOMetaProps {
 
 export const SEOMeta: React.FC<SEOMetaProps> = ({
   title,
-  description = 'Gazi Sports 24 - Premium Sports, Fitness & Lifestyle Products Store in Bangladesh.',
-  keywords = 'Gazi Sports 24, gazisports24, gazisport24, sports gear bangladesh, gym equipment bd, cricket bat online, football shop bd',
-  image = 'https://gazisports24.com/assets/main-banner.webp',
+  description = 'Gazi Sports - Premium Sports, Fitness & Lifestyle Products Store in Bangladesh.',
+  keywords = 'Gazi Sports, gazisports, gazisportsonline, sports gear bangladesh, gym equipment bd, cricket bat online, football shop bd',
+  image = 'https://gazisportsonline.com/assets/main-banner.webp',
   slug = '',
   type = 'website',
   price,
   currency = 'BDT',
   inStock = true,
   sku,
-  brand = 'Gazi Sports 24',
+  brand = 'Gazi Sports',
   rating = 5.0,
   reviewCount = 12,
   category,
-  author = 'Gazi Sports 24',
+  author = 'Gazi Sports',
   datePublished
 }) => {
-  const baseDomain = 'https://gazisports24.com';
+  const baseDomain = 'https://gazisportsonline.com';
   const domain = typeof window !== 'undefined' && window.location.hostname.includes('gazisport') 
     ? window.location.origin 
     : baseDomain;
@@ -48,7 +48,7 @@ export const SEOMeta: React.FC<SEOMetaProps> = ({
   const rawUrl = slug ? `${baseDomain}/${slug.startsWith('/') ? slug.slice(1) : slug}` : baseDomain;
   const canonicalUrl = rawUrl.split('?')[0];
 
-  const fullTitle = title.includes('Gazi Sports') ? title : `${title} | Gazi Sports 24`;
+  const fullTitle = title.includes('Gazi Sports') ? title : `${title} | Gazi Sports`;
 
   // Format absolute image URL
   const imageUrl = image && image.startsWith('http') ? image : `${baseDomain}${image.startsWith('/') ? '' : '/'}${image}`;
@@ -120,7 +120,7 @@ export const SEOMeta: React.FC<SEOMetaProps> = ({
     },
     'publisher': {
       '@type': 'Organization',
-      'name': 'Gazi Sports 24',
+      'name': 'Gazi Sports',
       'logo': {
         '@type': 'ImageObject',
         'url': `${baseDomain}/favicon.png`
@@ -142,7 +142,7 @@ export const SEOMeta: React.FC<SEOMetaProps> = ({
       <link rel="canonical" href={canonicalUrl} />
 
       {/* 🌐 Facebook & WhatsApp Open Graph Meta Tags */}
-      <meta property="og:site_name" content="Gazi Sports 24" />
+      <meta property="og:site_name" content="Gazi Sports" />
       <meta property="og:type" content={type === 'product' ? 'og:product' : (type === 'article' ? 'article' : 'website')} />
       <meta property="og:url" content={canonicalUrl} />
       <meta property="og:title" content={fullTitle} />
@@ -167,7 +167,7 @@ export const SEOMeta: React.FC<SEOMetaProps> = ({
 
       {/* 🐦 Twitter Card Meta Tags */}
       <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:site" content="@GaziSports24" />
+      <meta name="twitter:site" content="@GaziSports" />
       <meta name="twitter:url" content={canonicalUrl} />
       <meta name="twitter:title" content={fullTitle} />
       <meta name="twitter:description" content={description} />

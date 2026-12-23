@@ -36,12 +36,16 @@ export const getOptimizedImageUrl = (src: string, width?: number, height?: numbe
     return src;
   }
 
-  // Case 3: Relative local image files (e.g. /uploads/product.png or assets/logo.png)
+  // Case 3: Relative local image files (e.g. /uploads/product.png or /assets/logo.png)
   const cleanPath = src.startsWith('/') ? src : `/${src}`;
+  const r2PublicBase = (import.meta.env.VITE_R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  if (r2PublicBase && cleanPath.startsWith('/uploads/')) {
+    return `${r2PublicBase}${cleanPath}`;
+  }
   
   // Determine frontend deployment base for image origin proxying
   const isLocalDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-  let backendBase = 'https://api.gazisports24.com';
+  let backendBase = 'https://api.gazisportsonline.com';
   
   if (isLocalDev) {
     backendBase = `${window.location.protocol}//${window.location.hostname}:5000`;

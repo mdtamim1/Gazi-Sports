@@ -4,6 +4,7 @@ import { Star, Heart, ShoppingCart, ChevronRight, Clock, ArrowLeft, Zap, Sliders
 import { useStorefrontConfig } from '../store/storefrontConfig';
 import { OptimizedImage } from '../components/layout/OptimizedImage';
 import { SEOMeta } from '../components/layout/SEOMeta';
+import { isCategoryMatch } from '../utils/storefrontUtils';
 
 interface StorefrontContext {
   addToCart: (product: any) => void;
@@ -120,21 +121,28 @@ export default function CollectionPage() {
   });
 
   // Fallback to Category config
-  const categoryConfig = config.categories.find(c => c.name.toLowerCase().replace(/[^a-z0-9]/g, '-') === slug);
+  const categoryConfig = config.categories.find(c => {
+    const slugName = c.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
+    return slugName === slug || (slug ? isCategoryMatch(c.name, slug.replace(/-/g, ' ')) : false);
+  });
   if (!navLink && categoryConfig) {
     navLink = {
       id: categoryConfig.id + 1000,
       label: categoryConfig.name,
       url: `/collection/${slug}`,
       enabled: categoryConfig.published,
-      productIds: products.filter(p => p.category === categoryConfig.name).map(p => p.id)
+      productIds: products.filter(p => isCategoryMatch(p.category, categoryConfig.name)).map(p => p.id)
     };
   }
 
-  if (!navLink && (slug === 'most-selling' || slug === 'trending')) {
-    const isMostSelling = slug === 'most-selling';
-    const ids = isMostSelling ? (config.mostSellingProductIds || []) : (config.trendingProductIds || []);
-    navLink = { id: isMostSelling ? 8888 : 9999, label: isMostSelling ? 'Most Selling' : 'Trending', url: `/collection/${slug}`, enabled: true, productIds: ids };
+  if (!navLink && (slug === 'most-selling' || slug === 'trending' || slug === 'new-arrivals')) {
+    const ids = slug === 'most-selling'
+      ? (config.mostSellingProductIds || [])
+      : slug === 'new-arrivals'
+        ? (config.newArrivalProductIds || [])
+        : (config.trendingProductIds || []);
+    const label = slug === 'most-selling' ? 'Most Selling' : slug === 'new-arrivals' ? 'New Arrivals' : 'Trending';
+    navLink = { id: slug === 'most-selling' ? 8888 : slug === 'new-arrivals' ? 8889 : 9999, label, url: `/collection/${slug}`, enabled: true, productIds: ids };
   }
 
   const isAllProductsPage = slug === 'all' || slug === 'all-products' || slug === 'shop' || (navLink && ['shop', 'shop all', 'shop-all'].includes((navLink.label || '').toLowerCase()));
@@ -184,18 +192,19 @@ export default function CollectionPage() {
   // Only show categories that have products in this collection
   let uniqueCategories: string[] = [];
   if (isAllProductsPage) {
-    uniqueCategories = ['All', ...categoryNames];
+    const activeCats = categoryNames.filter(cat => products.some(p => isCategoryMatch(p.category, cat)));
+    uniqueCategories = ['All', ...activeCats];
   } else {
     const categoriesInCollection = Array.from(
       new Set(collectionProducts.map(p => p.category).filter(Boolean))
     ) as string[];
     // Align with category names from categoriesConfig to preserve order
     const filteredCategoryNames = categoryNames.filter((cat: string) => 
-      categoriesInCollection.some((c: string) => c.toLowerCase() === cat.toLowerCase())
+      categoriesInCollection.some((c: string) => isCategoryMatch(c, cat))
     );
     // Fallback if not configured in categoryNames
     const extraCategories = categoriesInCollection.filter((c: string) =>
-      !filteredCategoryNames.some((cat: string) => cat.toLowerCase() === c.toLowerCase())
+      !filteredCategoryNames.some((cat: string) => isCategoryMatch(c, cat))
     );
     const finalCategories = [...filteredCategoryNames, ...extraCategories];
 
@@ -252,7 +261,7 @@ export default function CollectionPage() {
   // Filter products
   let filteredProducts = collectionProducts;
   if (selectedCategory !== 'All') {
-    filteredProducts = filteredProducts.filter(p => p.category === selectedCategory);
+    filteredProducts = filteredProducts.filter(p => isCategoryMatch(p.category, selectedCategory));
   }
   const activeSearch = (localSearch || searchQuery || '').trim().toLowerCase();
   if (activeSearch) {
@@ -456,7 +465,7 @@ export default function CollectionPage() {
 
       <SEOMeta 
         title={`${navLink.label} Price in Bangladesh | Best ${navLink.label} Store`} 
-        description={`Explore top quality ${navLink.label} products at best prices in Bangladesh. Fast home delivery and cash on delivery from Gazi Sports 24.`}
+        description={`Explore top quality ${navLink.label} products at best prices in Bangladesh. Fast home delivery and cash on delivery from Gazi Sports.`}
         slug={`collection/${slug}`}
       />
 
@@ -489,7 +498,7 @@ export default function CollectionPage() {
       {uniqueCategories.length > 0 && (
         <div className="collection-cat-pill-bar">
           {uniqueCategories.map(cat => {
-            const count = cat === 'All' ? collectionProducts.length : collectionProducts.filter(p => p.category === cat).length;
+            const count = cat === 'All' ? collectionProducts.length : collectionProducts.filter(p => isCategoryMatch(p.category, cat)).length;
             const isActive = selectedCategory === cat || uniqueCategories.length === 1;
             return (
               <button key={cat} className={`collection-cat-pill${isActive ? ' active' : ''}`} onClick={() => setSelectedCategory(cat)}>

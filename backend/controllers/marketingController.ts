@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import db from '../config/db';
 import { sendWelcomeEmail } from '../services/emailService';
+import { cacheService } from '../services/cacheService';
 
 // Get all coupons
 export const getCoupons = (req: Request, res: Response) => {
@@ -201,8 +202,14 @@ export const deleteSubscriber = (req: Request, res: Response) => {
   });
 };
 
-// Get all campaigns from SQLite database
-export const getCampaigns = (req: Request, res: Response) => {
+// Get all campaigns (Redis-cached to avoid repeated DB queries on every storefront page load)
+export const getCampaigns = async (_req: Request, res: Response) => {
+  const cacheKey = 'marketing:campaigns';
+  const cached = await cacheService.get<any[]>(cacheKey);
+  if (cached) {
+    return res.json({ status: 'success', data: cached });
+  }
+
   db.all(`SELECT * FROM campaigns`, [], (err, rows: any[]) => {
     if (err) {
       console.error('Failed to get campaigns:', err);
@@ -222,6 +229,7 @@ export const getCampaigns = (req: Request, res: Response) => {
       endDate: r.end_date || '',
       productIds: r.product_ids ? r.product_ids.split(',').filter(Boolean) : []
     }));
+    cacheService.set(cacheKey, mapped, 21600).catch(() => {});
     res.json({ status: 'success', data: mapped });
   });
 };
@@ -258,6 +266,7 @@ export const createCampaign = (req: Request, res: Response) => {
         console.error('Failed to create campaign:', err);
         return res.status(500).json({ status: 'error', message: 'Database error' });
       }
+      cacheService.del('marketing:campaigns').catch(() => {});
       res.json({ 
         status: 'success', 
         data: { 
@@ -282,6 +291,7 @@ export const updateCampaign = (req: Request, res: Response) => {
       console.error('Failed to update campaign:', err);
       return res.status(500).json({ status: 'error', message: 'Database error' });
     }
+    cacheService.del('marketing:campaigns').catch(() => {});
     res.json({ status: 'success', message: 'Campaign status updated' });
   });
 };
@@ -295,6 +305,7 @@ export const deleteCampaign = (req: Request, res: Response) => {
       console.error('Failed to delete campaign:', err);
       return res.status(500).json({ status: 'error', message: 'Database error' });
     }
+    cacheService.del('marketing:campaigns').catch(() => {});
     res.json({ status: 'success', message: 'Campaign deleted' });
   });
 };
@@ -313,7 +324,13 @@ const DEFAULT_SPIN_WHEEL_CONFIG = {
   ]
 };
 
-export const getSpinWheelConfig = (req: Request, res: Response) => {
+export const getSpinWheelConfig = async (_req: Request, res: Response) => {
+  const cacheKey = 'marketing:spin_wheel';
+  const cached = await cacheService.get<any>(cacheKey);
+  if (cached) {
+    return res.json({ status: 'success', data: cached });
+  }
+
   db.get(`SELECT setting_value FROM system_settings WHERE setting_key = 'spin_wheel_settings'`, [], (err, row: any) => {
     if (err) {
       console.error('Error fetching spin wheel config:', err);
@@ -321,12 +338,14 @@ export const getSpinWheelConfig = (req: Request, res: Response) => {
     }
 
     if (!row || !row.setting_value) {
+      cacheService.set(cacheKey, DEFAULT_SPIN_WHEEL_CONFIG, 21600).catch(() => {});
       return res.json({ status: 'success', data: DEFAULT_SPIN_WHEEL_CONFIG });
     }
 
     try {
-      const config = JSON.parse(row.setting_value);
-      return res.json({ status: 'success', data: { ...DEFAULT_SPIN_WHEEL_CONFIG, ...config } });
+      const config = { ...DEFAULT_SPIN_WHEEL_CONFIG, ...JSON.parse(row.setting_value) };
+      cacheService.set(cacheKey, config, 21600).catch(() => {});
+      return res.json({ status: 'success', data: config });
     } catch (e) {
       return res.json({ status: 'success', data: DEFAULT_SPIN_WHEEL_CONFIG });
     }
@@ -448,6 +467,7 @@ export const updateSpinWheelConfig = (req: Request, res: Response) => {
         console.error('Failed to update spin wheel config:', err);
         return res.status(500).json({ status: 'error', message: 'Database error' });
       }
+      cacheService.del('marketing:spin_wheel').catch(() => {});
       res.json({ status: 'success', message: 'Spin wheel settings saved successfully!', data: newConfig });
     }
   );

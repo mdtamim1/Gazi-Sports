@@ -1,7 +1,16 @@
 import db from '../config/db';
+import { cacheService } from '../services/cacheService';
+
+const MERCHANT_FEED_CACHE_KEY = 'feed:google_merchant';
+const MERCHANT_FEED_TTL = 21600; // 6 hours
+let inflightMerchantPromise: Promise<string> | null = null;
 
 export async function generateGoogleMerchantFeed(): Promise<string> {
-  return new Promise((resolve) => {
+  const cached = await cacheService.get<string>(MERCHANT_FEED_CACHE_KEY);
+  if (cached) return cached;
+  if (inflightMerchantPromise) return inflightMerchantPromise;
+
+  const promise = new Promise<string>((resolve) => {
     const query = `
       SELECT id, name, price, original_price, image, category, description, published, stock 
       FROM products 
@@ -14,7 +23,7 @@ export async function generateGoogleMerchantFeed(): Promise<string> {
         return resolve(getFallbackMerchantXml());
       }
 
-      const domain = 'https://gazisports24.com';
+      const domain = 'https://gazisportsonline.com';
 
       const itemsXml = rows.map((p) => {
         const title = (p.name || 'Gazi Sports Product')
@@ -58,7 +67,7 @@ export async function generateGoogleMerchantFeed(): Promise<string> {
       <g:price>${price}</g:price>
       <g:availability>${inStock}</g:availability>
       <g:condition>new</g:condition>
-      <g:brand>Gazi Sports 24</g:brand>
+      <g:brand>Gazi Sports</g:brand>
       <g:product_type>${category}</g:product_type>
     </item>`;
       }).join('\n');
@@ -66,25 +75,31 @@ export async function generateGoogleMerchantFeed(): Promise<string> {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
   <channel>
-    <title>Gazi Sports 24 Google Merchant Shopping Feed</title>
-    <link>https://gazisports24.com</link>
-    <description>Official Google Merchant Center Product Feed for Gazi Sports 24 Store in Bangladesh.</description>
+    <title>Gazi Sports Google Merchant Shopping Feed</title>
+    <link>https://gazisportsonline.com</link>
+    <description>Official Google Merchant Center Product Feed for Gazi Sports Store in Bangladesh.</description>
 ${itemsXml}
   </channel>
 </rss>`;
 
+      cacheService.set(MERCHANT_FEED_CACHE_KEY, xml, MERCHANT_FEED_TTL).catch(() => {});
       resolve(xml);
     });
+  }).finally(() => {
+    inflightMerchantPromise = null;
   });
+
+  inflightMerchantPromise = promise;
+  return promise;
 }
 
 function getFallbackMerchantXml(): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
   <channel>
-    <title>Gazi Sports 24 Google Merchant Shopping Feed</title>
-    <link>https://gazisports24.com</link>
-    <description>Official Google Merchant Center Product Feed for Gazi Sports 24 Store in Bangladesh.</description>
+    <title>Gazi Sports Google Merchant Shopping Feed</title>
+    <link>https://gazisportsonline.com</link>
+    <description>Official Google Merchant Center Product Feed for Gazi Sports Store in Bangladesh.</description>
   </channel>
 </rss>`;
 }

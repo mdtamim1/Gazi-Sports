@@ -7,6 +7,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { preloadPriorityRoutes, preloadRoute } from '../utils/routePreload';
 
 import { OptimizedImage } from '../components/layout/OptimizedImage';
+import { isCategoryMatch } from '../utils/storefrontUtils';
 
 const StorefrontPageLoader = () => (
   <div style={{
@@ -40,7 +41,6 @@ const CustomLogo = () => (
     <div className="logo-line-1">GAZI</div>
     <div className="logo-line-2">
       <span className="logo-word-sports">SPORTS</span>
-      <span className="logo-num-24">24</span>
     </div>
     <div className="logo-line-3">
       <span className="logo-dash">—</span>
@@ -108,8 +108,59 @@ export default function StorefrontLayout() {
       (link.url || '').toLowerCase().endsWith('fitness-item') ||
       link.id === 3;
     if (isShop) {
+      const publishedProducts = config.products.filter(p => p.published);
+      const getCategorySubtitle = (catName: string, count: number) => {
+        const lower = catName.toLowerCase();
+        if (lower.includes('trof') || lower.includes('troph')) return `${count} Trophies & Medals`;
+        if (lower.includes('gym') || lower.includes('fitness')) return `${count} Fitness Gear`;
+        if (lower.includes('sport')) return `${count} Match Equipment`;
+        return `${count} Collection Items`;
+      };
+
+      const categoryMenuItems = (categories.length > 0 ? categories : [
+        { id: 'fallback-fitness', name: 'Fitness Items', count: publishedProducts.length }
+      ]).map(cat => {
+        const categorySlug = cat.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
+        const liveCount = publishedProducts.filter(p => isCategoryMatch(p.category, cat.name)).length || (cat as any).count || 0;
+        return {
+          key: String(cat.id),
+          label: cat.name,
+          subtitle: getCategorySubtitle(cat.name, liveCount),
+          to: `/collection/${categorySlug}`,
+        };
+      });
+
+      const shopMenuItems = [
+        {
+          key: 'all-products',
+          label: 'All Products',
+          subtitle: `${publishedProducts.length || 209} Sports & Fitness Items`,
+          to: '/collection/all',
+        },
+        ...categoryMenuItems,
+        {
+          key: 'trending-now',
+          label: 'Trending Now',
+          subtitle: 'Most Popular Picks',
+          to: '/collection/trending',
+        },
+        {
+          key: 'new-arrivals',
+          label: 'New Arrivals',
+          subtitle: 'Latest Store Drops',
+          to: '/collection/new-arrivals',
+        },
+      ];
+
       return (
-        <div key={link.id} className="store-nav-shop-wrapper" ref={shopDropdownRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <div
+          key={link.id}
+          className="store-nav-shop-wrapper"
+          ref={shopDropdownRef}
+          onMouseEnter={() => setShopDropdownOpen(true)}
+          onMouseLeave={() => setShopDropdownOpen(false)}
+          style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
+        >
           <Link 
             to={link.url} 
             className="store-nav-link"
@@ -121,55 +172,40 @@ export default function StorefrontLayout() {
             className="store-nav-dropdown-btn" 
             onClick={(e) => {
               e.preventDefault();
-              setShopDropdownOpen(!shopDropdownOpen);
+              setShopDropdownOpen(prev => !prev);
             }}
             style={{
               background: 'none',
               border: 'none',
               cursor: 'pointer',
               padding: '4px 6px',
-              color: 'inherit',
               display: 'flex',
               alignItems: 'center',
-              transition: 'transform 0.2s ease',
+              transition: 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
               transform: shopDropdownOpen ? 'rotate(180deg)' : 'none',
               marginLeft: '-6px'
             }}
             title="View Categories"
+            aria-expanded={shopDropdownOpen}
           >
             <ChevronDown size={14} />
           </button>
           {shopDropdownOpen && (
-            <div className="store-nav-dropdown-menu">
-              <Link
-                to="/collection/all"
-                className="store-dropdown-item"
-                style={{ fontWeight: 600, borderBottom: '1px solid var(--sf-border, #e5e5e5)' }}
-                onClick={() => setShopDropdownOpen(false)}
-              >
-                🛍️ All Products
-              </Link>
-              {categories.length > 0 ? categories.map(cat => {
-                const categorySlug = cat.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
-                return (
+            <div className="store-nav-dropdown-menu store-mega-menu" role="menu">
+              <div className="store-mega-menu-grid">
+                {shopMenuItems.map(item => (
                   <Link
-                    key={cat.id}
-                    to={`/collection/${categorySlug}`}
-                    className="store-dropdown-item"
+                    key={item.key}
+                    to={item.to}
+                    role="menuitem"
+                    className="store-mega-item"
                     onClick={() => setShopDropdownOpen(false)}
                   >
-                    {cat.name}
+                    <span className="store-mega-item-title">{item.label}</span>
+                    <span className="store-mega-item-sub">{item.subtitle}</span>
                   </Link>
-                );
-              }) : (
-                <Link
-                  to="/collection/fitness-item"
-                  className="store-dropdown-item"
-                  onClick={() => setShopDropdownOpen(false)}
-                >
-                  Fitness Items
-                </Link>
-              )}
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -189,12 +225,10 @@ export default function StorefrontLayout() {
   // Branding
   const branding = config.branding;
 
-  // Footer columns (with normalized links, excluding Quick Links)
-  const footerColumns = config.footerColumns
-    .filter(col => col.title !== 'Quick Links')
-    .map(col => ({
-      ...col,
-      links: col.links.filter(l => l.enabled).map(link => {
+  // Footer columns (with normalized links)
+  const footerColumns = config.footerColumns.map(col => ({
+    ...col,
+    links: col.links.filter(l => l.enabled).map(link => {
       if (link.customPageContent) {
         return { ...link, url: getPageSlugUrl(link) };
       }
@@ -205,8 +239,10 @@ export default function StorefrontLayout() {
         url = '/';
       }
       const labelLower = (link.label || '').toLowerCase();
-      if (labelLower === 'home' || labelLower === 'shop all') {
+      if (labelLower === 'home') {
         url = '/';
+      } else if (labelLower === 'shop all' || labelLower === 'shop-all') {
+        url = '/collection/all';
       } else if (labelLower === 'new arrivals' || labelLower === 'new arrival') {
         url = '/collection/new-arrivals';
       } else if (labelLower === 'offers' || labelLower === 'offer' || labelLower === 'sale') {
@@ -272,7 +308,8 @@ export default function StorefrontLayout() {
   
   let categories = config.categories
     .filter(c => c.published)
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .filter(cat => config.products.length === 0 || config.products.some(p => p.published && isCategoryMatch(p.category, cat.name)));
 
   if (categories.length === 0) {
     const uniqueCategoryNames = Array.from(new Set(config.products.filter(p => p.published).map(p => p.category)));
@@ -280,7 +317,7 @@ export default function StorefrontLayout() {
       id: index + 1,
       name,
       icon: 'Grid3X3',
-      count: config.products.filter(p => p.published && p.category === name).length,
+      count: config.products.filter(p => p.published && isCategoryMatch(p.category, name)).length,
       published: true,
       sortOrder: index + 1
     }));
@@ -676,7 +713,7 @@ export default function StorefrontLayout() {
                   const getImageUrl = (img: string) => {
                     if (!img) return '/placeholder-product.jpg';
                     if (img.startsWith('http')) return img;
-                    return `https://gazisports24.com/uploads/${img.replace(/^\/?(uploads\/)?/, '')}`;
+                    return `https://gazisportsonline.com/uploads/${img.replace(/^\/?(uploads\/)?/, '')}`;
                   };
 
                   return (
@@ -905,14 +942,88 @@ export default function StorefrontLayout() {
             )}
           </div>
           <div className="store-footer-bottom">
-            <span>
-              {branding.copyrightText}
-            </span>
-            <span>
-              {(branding.paymentMethodsText || '').split('•').map((method, i) => (
-                <span key={i} className="footer-payment-badge">{method.trim()}</span>
-              ))}
-            </span>
+            <div className="footer-payment-bar">
+              <div className="footer-payment-header">
+                <span className="footer-payment-label">Pay With</span>
+                <div className="footer-payment-verified">
+                  <span className="footer-payment-verified-text">Verified by</span>
+                  <img
+                    src="/assets/payments/sslcommerz-verified.svg"
+                    alt="Verified by SSLCOMMERZ"
+                    className="footer-ssl-badge"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span className="footer-payment-tile footer-payment-tile--security" title="PCI DSS Compliant">
+                    <img
+                      src="/assets/payments/pci-dss.svg"
+                      alt="PCI DSS Compliant"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </span>
+                </div>
+              </div>
+              <div className="footer-payment-logos" role="list" aria-label="Accepted payment methods">
+                <span className="footer-payment-tile footer-payment-tile--cod" role="listitem" title="Cash on Delivery">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="2" y="6" width="20" height="12" rx="2" />
+                    <circle cx="12" cy="12" r="2.5" />
+                    <path d="M6 12h.01M18 12h.01" />
+                  </svg>
+                  <span>Cash on Delivery</span>
+                </span>
+                {[
+                  { src: '/assets/payments/visa.svg', alt: 'VISA' },
+                  { src: '/assets/payments/mastercard.svg', alt: 'Mastercard' },
+                  { src: '/assets/payments/amex.svg', alt: 'American Express' },
+                  { src: '/assets/payments/unionpay.svg', alt: 'UnionPay' },
+                  { src: '/assets/payments/bkash.webp', alt: 'bKash' },
+                  { src: '/assets/payments/nagad.webp', alt: 'Nagad' },
+                  { src: '/assets/payments/rocket.webp', alt: 'Rocket' },
+                  { src: '/assets/payments/upay.webp', alt: 'Upay' },
+                  { src: '/assets/payments/cellfin.webp', alt: 'CellFin' },
+                  { src: '/assets/payments/pathaopay.svg', alt: 'Pathao Pay' },
+                  { src: '/assets/payments/okwallet.webp', alt: 'OK Wallet' },
+                  { src: '/assets/payments/mobilemoney.webp', alt: 'tap' },
+                  { src: '/assets/payments/pocket.webp', alt: 'Pocket' },
+                  { src: '/assets/payments/deshipay.webp', alt: 'ST Pay' },
+                  { src: '/assets/payments/ipay.webp', alt: 'iPay' },
+                  { src: '/assets/payments/meghnapay.webp', alt: 'MeghnaPay' },
+                  { src: '/assets/payments/instapay.webp', alt: 'gpay' },
+                  { src: '/assets/payments/cashbaba.webp', alt: 'CashBaba' },
+                  { src: '/assets/payments/citytouch.webp', alt: 'Citytouch' },
+                  { src: '/assets/payments/ibbl.webp', alt: 'Islami Bank' },
+                  { src: '/assets/payments/bankasia.webp', alt: 'Bank Asia' },
+                  { src: '/assets/payments/mtbl.webp', alt: 'MTB' },
+                  { src: '/assets/payments/abbank.webp', alt: 'AB Bank' },
+                  { src: '/assets/payments/pbl.webp', alt: 'Prime Bank' },
+                  { src: '/assets/payments/nccbank.webp', alt: 'NCC Bank' },
+                  { src: '/assets/payments/alarafahbank.webp', alt: 'Islamic Wallet' },
+                  { src: '/assets/payments/midland.webp', alt: 'Midland Bank' },
+                  { src: '/assets/payments/sbac.webp', alt: 'SBAC Bank' },
+                  { src: '/assets/payments/unet.webp', alt: 'UCB ONE' },
+                  { src: '/assets/payments/fsibl.webp', alt: 'FSIB' },
+                  { src: '/assets/payments/rupalicash.webp', alt: 'RupaliCash' },
+                  { src: '/assets/payments/citizen.webp', alt: 'Citizens Bank' },
+                  { src: '/assets/payments/lenden.webp', alt: 'Lenden' },
+                ].map((item) => (
+                  <span key={item.alt} className="footer-payment-tile" role="listitem" title={item.alt}>
+                    <img src={item.src} alt={item.alt} loading="lazy" decoding="async" />
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="footer-bottom-meta">
+              <span>{branding.copyrightText}</span>
+              <span className="footer-bottom-security">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                100% Secure Checkout
+              </span>
+            </div>
           </div>
         </footer>
       </div>
@@ -1128,7 +1239,7 @@ export default function StorefrontLayout() {
                                 setMobileMenuOpen(false);
                               }}
                             >
-                              🛍️ All Products
+                              All Products
                             </Link>
                             {categories.length > 0 ? categories.map(cat => {
                               const categorySlug = cat.name.toLowerCase().replace(/[^a-z0-9]/g, '-');

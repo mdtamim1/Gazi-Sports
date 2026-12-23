@@ -130,7 +130,7 @@ export default function NotFound() {
         color: '#4b5563',
         fontSize: '0.8rem'
       }}>
-        © {new Date().getFullYear()} Gazi Sports 24. All rights reserved.
+        © {new Date().getFullYear()} Gazi Sports. All rights reserved.
       </div>
     </div>
   );

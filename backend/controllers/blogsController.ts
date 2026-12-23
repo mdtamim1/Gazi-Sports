@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import db from '../config/db';
 import { cacheService } from '../services/cacheService';
 import { generateSitemap } from '../utils/sitemap';
+import { uploadDataUriImageToR2 } from '../utils/r2Storage';
 
 // Fetch all blogs (public)
 export const getBlogs = async (req: Request, res: Response) => {
@@ -23,7 +24,7 @@ export const getBlogs = async (req: Request, res: Response) => {
         published: r.published === 1
       }));
 
-      cacheService.set(cacheKey, parsedRows, 300).catch(console.error);
+      cacheService.set(cacheKey, parsedRows, 3600).catch(console.error);
       res.json({ status: 'success', data: parsedRows });
     });
   } catch (err) {
@@ -56,7 +57,7 @@ export const getBlogBySlug = async (req: Request, res: Response) => {
         published: row.published === 1
       };
 
-      cacheService.set(cacheKey, parsedRow, 300).catch(console.error);
+      cacheService.set(cacheKey, parsedRow, 3600).catch(console.error);
       res.json({ status: 'success', data: parsedRow });
     });
   } catch (err) {
@@ -66,13 +67,14 @@ export const getBlogBySlug = async (req: Request, res: Response) => {
 };
 
 // Create a new blog post (admin)
-export const createBlog = (req: Request, res: Response) => {
+export const createBlog = async (req: Request, res: Response) => {
   const { title, slug, summary, content, banner_image, author_name, published } = req.body;
   
   if (!title || !slug || !content) {
     return res.status(400).json({ status: 'error', message: 'Title, slug, and content are required' });
   }
 
+  const finalBanner = banner_image ? await uploadDataUriImageToR2(banner_image, 'uploads/blogs') : '';
   const id = 'post-' + Math.random().toString(36).substring(2, 8).toUpperCase();
   const isPublished = published ? 1 : 0;
 
@@ -80,7 +82,7 @@ export const createBlog = (req: Request, res: Response) => {
     `INSERT INTO blog_posts (id, title, slug, summary, content, banner_image, author_name, published)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
-      id, title, slug, summary || '', content, banner_image || '', author_name || 'Admin', isPublished
+      id, title, slug, summary || '', content, finalBanner, author_name || 'Admin', isPublished
     ],
     function (err) {
       if (err) {
@@ -102,7 +104,7 @@ export const createBlog = (req: Request, res: Response) => {
 };
 
 // Update an existing blog post (admin)
-export const updateBlog = (req: Request, res: Response) => {
+export const updateBlog = async (req: Request, res: Response) => {
   const { id } = req.params;
   const { title, slug, summary, content, banner_image, author_name, published } = req.body;
 
@@ -110,6 +112,7 @@ export const updateBlog = (req: Request, res: Response) => {
     return res.status(400).json({ status: 'error', message: 'Title, slug, and content are required' });
   }
 
+  const finalBanner = banner_image ? await uploadDataUriImageToR2(banner_image, 'uploads/blogs') : '';
   const isPublished = published ? 1 : 0;
 
   db.run(
@@ -117,7 +120,7 @@ export const updateBlog = (req: Request, res: Response) => {
      SET title = ?, slug = ?, summary = ?, content = ?, banner_image = ?, author_name = ?, published = ?, updated_at = CURRENT_TIMESTAMP
      WHERE id = ?`,
     [
-      title, slug, summary || '', content, banner_image || '', author_name || 'Admin', isPublished, id
+      title, slug, summary || '', content, finalBanner, author_name || 'Admin', isPublished, id
     ],
     function (err) {
       if (err) {

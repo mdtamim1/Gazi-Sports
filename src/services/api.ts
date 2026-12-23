@@ -443,7 +443,7 @@ const mapProductToFrontend = (p: any): any => {
   };
 };
 
-const PRODUCTS_CACHE_KEY = 'gazi_products_cache_v2';
+const PRODUCTS_CACHE_KEY = 'gazi_products_cache_v5';
 const PRODUCTS_CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes freshness
 
 // Module-level in-memory cache — survives page navigation within same session

@@ -16,7 +16,22 @@ export const getSecurityLogs = (req: Request, res: Response) => {
   const actionType = req.query.action_type as string;
   const date = req.query.date as string; // Format: YYYY-MM-DD
 
-  let query = `SELECT * FROM security_audit_logs WHERE 1=1`;
+  let query = `
+    SELECT
+      id, user_id, user_email, action_type, details, ip_address, user_agent, created_at, changed_fields,
+      CASE
+        WHEN before_value IS NOT NULL AND LENGTH(before_value) > 16384
+        THEN '{"_omitted":"Large historical snapshot omitted to save DB egress — see Changed Fields above"}'
+        ELSE before_value
+      END AS before_value,
+      CASE
+        WHEN after_value IS NOT NULL AND LENGTH(after_value) > 16384
+        THEN '{"_omitted":"Large historical snapshot omitted to save DB egress — see Changed Fields above"}'
+        ELSE after_value
+      END AS after_value
+    FROM security_audit_logs
+    WHERE 1=1
+  `;
   let countQuery = `SELECT COUNT(*) as count FROM security_audit_logs WHERE 1=1`;
   const params: any[] = [];
 
@@ -79,7 +94,7 @@ export const downloadDatabaseBackup = (req: Request, res: Response) => {
     if (!fs.existsSync(dbPath)) {
       return res.status(404).json({ status: 'error', message: 'Database backup file not found' });
     }
-    const backupName = `gazisports24-backup-${new Date().toISOString().split('T')[0]}.sqlite`;
+    const backupName = `gazisports-backup-${new Date().toISOString().split('T')[0]}.sqlite`;
     res.setHeader('Content-Disposition', `attachment; filename="${backupName}"`);
     res.setHeader('Content-Type', 'application/x-sqlite3');
     fs.createReadStream(dbPath).pipe(res);

@@ -32,7 +32,7 @@ const createTransporter = () => {
 };
 
 const STORE_NAME = process.env.STORE_NAME || 'Gazi Sports';
-const STORE_URL = process.env.STORE_URL || 'https://gazisports24.com';
+const STORE_URL = process.env.STORE_URL || 'https://gazisportsonline.com';
 const STORE_LOGO = `${STORE_URL}/logo.png`;
 const FROM_EMAIL = `"${STORE_NAME}" <${process.env.EMAIL_USER}>`;
 
@@ -45,7 +45,7 @@ const sendMailHelper = async (to: string, subject: string, html: string): Promis
       const data = JSON.stringify({
         sender: {
           name: STORE_NAME,
-          email: process.env.EMAIL_USER || 'orders@gazisports24.com',
+          email: process.env.EMAIL_USER || 'gazisports24@gmail.com',
         },
         to: [
           {

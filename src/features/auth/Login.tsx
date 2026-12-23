@@ -49,7 +49,7 @@ export default function Login() {
             <div className="login-logo">
               <img src="/favicon.png" alt="GS" style={{ width: '60px', height: '60px', borderRadius: '50%', objectFit: 'cover' }} />
             </div>
-            <h1 className="login-title">Gazi Sports 24</h1>
+            <h1 className="login-title">Gazi Sports</h1>
             <p className="login-subtitle">Control Center Portal</p>
           </div>
 
@@ -70,7 +70,7 @@ export default function Login() {
                 <input
                   type="email"
                   className="login-input"
-                  placeholder="admin@gazisports24.com"
+                  placeholder="admin@gazisportsonline.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={isLoading}
@@ -108,7 +108,7 @@ export default function Login() {
           </form>
 
           <div className="login-footer">
-            <p>© 2026 Gazi Sports 24. All rights reserved.</p>
+            <p>© 2026 Gazi Sports. All rights reserved.</p>
             <p style={{ marginTop: '4px', fontSize: '10px', color: 'var(--text-muted)' }}>
               Authorized Administrative Staff Only
             </p>

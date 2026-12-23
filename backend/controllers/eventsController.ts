@@ -1,25 +1,35 @@
 import { Request, Response } from 'express';
 import db from '../config/db';
+import { uploadDataUriImageToR2 } from '../utils/r2Storage';
+import { cacheService } from '../services/cacheService';
 
-// Get all events
-export const getEvents = (req: Request, res: Response) => {
+// Get all events (Redis-cached)
+export const getEvents = async (_req: Request, res: Response) => {
+  const cacheKey = 'events:all';
+  const cached = await cacheService.get<any[]>(cacheKey);
+  if (cached) {
+    return res.json({ status: 'success', data: cached });
+  }
+
   db.all('SELECT * FROM events ORDER BY created_at DESC', [], (err, rows) => {
     if (err) {
       console.error('Error fetching events:', err);
       return res.status(500).json({ status: 'error', message: 'Failed to fetch events' });
     }
+    cacheService.set(cacheKey, rows || [], 3600).catch(() => {});
     res.json({ status: 'success', data: rows });
   });
 };
 
 // Create an event (Admin only)
-export const createEvent = (req: Request, res: Response) => {
+export const createEvent = async (req: Request, res: Response) => {
   const { title, description, reward_coupon_code, start_date, end_date, image_url, video_url, quiz_data, discount_value, status } = req.body;
 
   if (!title || !reward_coupon_code) {
     return res.status(400).json({ status: 'error', message: 'Title and Reward Coupon Code are required' });
   }
 
+  const resolvedImageUrl = image_url ? await uploadDataUriImageToR2(image_url, 'uploads/events') : '';
   const id = `EVT-${Date.now()}`;
   const finalDiscountValue = parseInt(discount_value, 10) || 15;
   const finalQuizData = typeof quiz_data === 'string' ? quiz_data : JSON.stringify(quiz_data || []);
@@ -34,7 +44,7 @@ export const createEvent = (req: Request, res: Response) => {
       reward_coupon_code.trim().toUpperCase(),
       start_date || new Date().toISOString().split('T')[0],
       end_date || new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
-      image_url || 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=600&q=80',
+      resolvedImageUrl || 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=600&q=80',
       video_url || '',
       finalQuizData,
       finalDiscountValue,
@@ -47,6 +57,7 @@ export const createEvent = (req: Request, res: Response) => {
       }
 
       // Automatically register coupon code in main coupons table with the configured discount value
+      cacheService.del('events:all').catch(() => {});
       db.run(
         `INSERT OR REPLACE INTO coupons (code, type, value, expiry, status) VALUES (?, 'percentage', ?, '2030-12-31', 'active')`,
         [reward_coupon_code.trim().toUpperCase(), finalDiscountValue]
@@ -70,6 +81,7 @@ export const deleteEvent = (req: Request, res: Response) => {
       console.error('Error deleting event:', err);
       return res.status(500).json({ status: 'error', message: 'Failed to delete event' });
     }
+    cacheService.del('events:all').catch(() => {});
     res.json({ status: 'success', message: 'Event deleted successfully' });
   });
 };

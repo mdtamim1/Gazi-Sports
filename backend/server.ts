@@ -100,11 +100,11 @@ const getBaseDomain = (urlStr: string): string => {
     }
     return hostname;
   } catch {
-    return 'gazisports24.com';
+    return 'gazisportsonline.com';
   }
 };
 
-const storeBaseDomain = getBaseDomain(process.env.STORE_URL || 'https://gazisports24.com');
+const storeBaseDomain = getBaseDomain(process.env.STORE_URL || 'https://gazisportsonline.com');
 
 const connectSrcOrigins = [
   "'self'",
@@ -165,7 +165,8 @@ app.use(helmet({
       frameSrc: ["'self'", "https://www.youtube.com", "https://youtube.com", "https://player.vimeo.com"]
     }
   },
-  crossOriginEmbedderPolicy: false
+  crossOriginEmbedderPolicy: false,
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' }
 }));
 app.use(morgan('dev'));
 app.use(express.json({ limit: '50mb' }));
@@ -283,7 +284,7 @@ app.get(['/sitemap.xml', '/api/v1/sitemap.xml'], async (_req, res) => {
 // Dynamic Robots.txt Endpoint for Search Engines
 app.get('/robots.txt', (_req, res) => {
   res.header('Content-Type', 'text/plain; charset=utf-8');
-  res.send(`User-agent: *\nAllow: /\nDisallow: /firoz-84\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://gazisports24.com/sitemap.xml\n`);
+  res.send(`User-agent: *\nAllow: /\nDisallow: /firoz-84\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://gazisportsonline.com/sitemap.xml\n`);
 });
 
 // Dynamic Google Merchant Center / Google Shopping XML Feed Endpoint
@@ -311,9 +312,16 @@ const frontendDistDir = fs.existsSync(path.resolve(__dirname, '../../dist/index.
 
 const indexHtmlPath = path.resolve(frontendDistDir, 'index.html');
 
+// Fast-reject automated vulnerability/secret scanner probes before SPA catch-all
+const SCANNER_PROBE_REGEX = /(?:^|\/)(?:\.env(?:\.[^/]+)?|\.git(?:\/|$)|\.svn(?:\/|$)|wp-(?:admin|content|includes|login\.php)|xmlrpc\.php|phpinfo\.php|info\.php|credentials\.json|gcp-service-account\.json|appsettings\.json|package\.json|production\.(?:db|zip|tar\.gz)|api\.zip)$/i;
+
 app.get(/.*/, async (req, res, next) => {
   if (req.path.startsWith('/api')) {
     return next(); // pass it to API error handler
+  }
+
+  if (SCANNER_PROBE_REGEX.test(req.path)) {
+    return res.status(404).end();
   }
 
   try {

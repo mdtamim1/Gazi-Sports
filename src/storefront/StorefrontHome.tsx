@@ -9,6 +9,7 @@ import { useStorefrontConfig } from '../store/storefrontConfig';
 import { fetchCampaignsFromBackend } from '../services/api';
 import { OptimizedImage } from '../components/layout/OptimizedImage';
 import { SEOMeta } from '../components/layout/SEOMeta';
+import { isCategoryMatch } from '../utils/storefrontUtils';
 
 interface StorefrontContext {
   addToCart: (product: any) => void;
@@ -256,14 +257,22 @@ export default function StorefrontHome() {
   // Filter enabled banners
   const banners = config.banners.filter(b => b.enabled);
   // Filter published categories
-  let categories = config.categories.filter(c => c.published).sort((a, b) => a.sortOrder - b.sortOrder);
+  let categories = config.categories
+    .filter(c => c.published)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .filter(cat => config.products.length === 0 || config.products.some(p => p.published && isCategoryMatch(p.category, cat.name)));
+
   if (categories.length === 0) {
     const uniqueCategoryNames = Array.from(new Set(config.products.filter(p => p.published).map(p => p.category)));
     const iconMap: Record<string, string> = {
+      'Fitness Item': 'Dumbbell',
+      'Gym Equipment': 'Dumbbell',
+      'Sports Item': 'Zap',
+      'Sports': 'Zap',
+      'Trofy': 'Award',
       'Electronics': 'Smartphone',
       'Fashion': 'Shirt',
       'Home & Garden': 'Home',
-      'Sports': 'Dumbbell',
       'Beauty': 'Sparkles',
       'Books': 'BookOpen',
     };
@@ -271,7 +280,7 @@ export default function StorefrontHome() {
       id: index + 1,
       name,
       icon: iconMap[name] || 'Grid3X3',
-      count: config.products.filter(p => p.published && p.category === name).length,
+      count: config.products.filter(p => p.published && isCategoryMatch(p.category, name)).length,
       published: true,
       sortOrder: index + 1
     }));
@@ -341,8 +350,8 @@ export default function StorefrontHome() {
   return (
     <>
       <SEOMeta 
-        title="Gazi Sports 24 | Premium Gym & Sports Equipment Store in Bangladesh" 
-        description="Gazi Sports 24 is the leading online store for gym accessories, sports equipment, fitness gear, and activewear at best prices in Bangladesh. Fast home delivery and Cash on Delivery." 
+        title="Gazi Sports | Premium Gym & Sports Equipment Store in Bangladesh" 
+        description="Gazi Sports is the leading online store for gym accessories, sports equipment, fitness gear, and activewear at best prices in Bangladesh. Fast home delivery and Cash on Delivery." 
       />
       {/* ---- Hero Full-Width Banner (Video / Image Banner) ---- */}
       {config.heroBanner?.enabled !== false && (
@@ -457,11 +466,12 @@ export default function StorefrontHome() {
             const categoryUrl = `/collection/${categorySlug}`;
             
             // Find all published products for this category
-            const categoryProducts = config.products.filter(p => p.published && p.category === cat.name);
+            const categoryProducts = config.products.filter(p => p.published && isCategoryMatch(p.category, cat.name));
             // Get last product image
             const lastProductImage = categoryProducts.length > 0 ? categoryProducts[categoryProducts.length - 1].image : '';
-            // Determine displayed category image (custom image if enabled, else last added product image)
-            const displayCategoryCardImage = (cat.useCustomImage && cat.image && cat.image.trim()) ? cat.image : lastProductImage;
+            // Determine displayed category image (custom image if available, else last added product image)
+            const displayCategoryCardImage = (cat.image && cat.image.trim()) ? cat.image : lastProductImage;
+            const displayCount = categoryProducts.length > 0 ? categoryProducts.length : (cat.count || 0);
 
             return (
               <Link 
@@ -479,7 +489,7 @@ export default function StorefrontHome() {
                 </div>
                 <div className="category-card-info">
                   <div className="category-name">{cat.name}</div>
-                  <div className="category-count">{categoryProducts.length.toLocaleString()} products</div>
+                  <div className="category-count">{displayCount.toLocaleString()} products</div>
                 </div>
               </Link>
             );
@@ -522,7 +532,7 @@ export default function StorefrontHome() {
                   alt="Promo Banner" 
                   loading="lazy"
                   decoding="async"
-                  style={{ width: '100%', height: 'auto', borderRadius: '12px', display: 'block', cursor: 'pointer', transition: 'transform 0.3s ease', boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }} 
+                  style={{ width: '100%', height: 'auto', borderRadius: '0', display: 'block', cursor: 'pointer', transition: 'transform 0.3s ease', boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }} 
                   className="middle-promo-banner-img"
                 />
               </Link>
@@ -533,7 +543,7 @@ export default function StorefrontHome() {
                 key={banner.id}
                 loading="lazy"
                 decoding="async"
-                style={{ width: '100%', height: 'auto', borderRadius: '12px', display: 'block', boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }} 
+                style={{ width: '100%', height: 'auto', borderRadius: '0', display: 'block', boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }} 
                 className="middle-promo-banner-img"
               />
             )

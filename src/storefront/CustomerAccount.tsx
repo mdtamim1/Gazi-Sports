@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
-import { useOutletContext, Link, useNavigate } from 'react-router-dom';
+import { useOutletContext, Link, useNavigate, useLocation } from 'react-router-dom';
 import { 
   User, Mail, Phone, Calendar, ShoppingBag, MessageSquare, LogOut, 
   Lock, ArrowRight, ShieldCheck, MapPin, Truck, CheckCircle2, 
@@ -15,6 +15,8 @@ import { getWebSocketUrl } from '../utils/storefrontUtils';
 import { useStorefrontConfig } from '../store/storefrontConfig';
 import { CustomerCouponsTab } from './CustomerCouponsTab';
 import { CustomerEventsTab } from './CustomerEventsTab';
+import { PremiumSplitAuth } from './PremiumSplitAuth';
+import { SEOMeta } from '../components/layout/SEOMeta';
 import './storefront-account.css';
 
 interface OrderItem {
@@ -48,7 +50,7 @@ interface ChatMessage {
   read: boolean;
 }
 
-export default function CustomerAccount() {
+export default function CustomerAccount({ initialMode }: { initialMode?: 'login' | 'signup' }) {
   const { 
     customer, 
     login, 
@@ -62,11 +64,19 @@ export default function CustomerAccount() {
     setDefaultCustomerAddress
   } = useCustomerAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { addToCart, toggleWishlist, wishlist, cart, cartTotal, updateQuantity } = useOutletContext<any>() || { wishlist: [], cart: [], cartTotal: 0, addToCart: () => {}, toggleWishlist: () => {}, updateQuantity: () => {} };
   const [config] = useStorefrontConfig();
 
+  const resolveSignupIntent = () => {
+    if (initialMode === 'signup') return true;
+    const p = location.pathname.toLowerCase();
+    const params = new URLSearchParams(location.search);
+    return p.includes('/signup') || p.includes('/register') || params.get('mode') === 'signup' || params.get('mode') === 'register';
+  };
+
   // Auth UI Form states
-  const [isRegister, setIsRegister] = useState(false);
+  const [isRegister, setIsRegister] = useState(resolveSignupIntent);
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authName, setAuthName] = useState('');
@@ -75,7 +85,12 @@ export default function CustomerAccount() {
   const [authSuccess, setAuthSuccess] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
-  const [showGoogleAccounts, setShowGoogleAccounts] = useState(false);
+
+  useEffect(() => {
+    setIsRegister(resolveSignupIntent());
+    setAuthError('');
+    setAuthSuccess('');
+  }, [initialMode, location.pathname, location.search]);
 
   // Floating 3D Chat State
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -192,63 +207,84 @@ export default function CustomerAccount() {
     }
   }, [customer]);
 
+  const googleLoginRef = useRef(googleLogin);
+  googleLoginRef.current = googleLogin;
+  const googleInitClientRef = useRef<string | null>(null);
+
   // Load Google Client SDK Script and Render Login Button
   useEffect(() => {
-    if (!customer) {
-      // 1. Dynamic Script Loader
-      const scriptId = 'google-gsi-client-script';
-      let script = document.getElementById(scriptId) as HTMLScriptElement;
-      if (!script) {
-        script = document.createElement('script');
-        script.id = scriptId;
-        script.src = 'https://accounts.google.com/gsi/client?hl=en';
-        script.async = true;
-        script.defer = true;
-        document.body.appendChild(script);
+    if (customer) return;
+
+    const scriptId = 'google-gsi-client-script';
+    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = scriptId;
+      script.src = 'https://accounts.google.com/gsi/client?hl=en';
+      script.async = true;
+      script.defer = true;
+      document.body.appendChild(script);
+    }
+
+    const clientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+    if (!clientId) return;
+
+    const initGoogle = () => {
+      const gsi = (window as any).google?.accounts?.id;
+      const btnContainer = document.getElementById('google-signin-btn');
+      if (!gsi || !btnContainer) return false;
+
+      if (googleInitClientRef.current !== clientId) {
+        gsi.initialize({
+          client_id: clientId,
+          callback: async (response: any) => {
+            setAuthError('');
+            setAuthSuccess('');
+            if (response?.credential) {
+              const res = await googleLoginRef.current(response.credential);
+              if (res.success) {
+                setAuthSuccess('Google login successful!');
+              } else {
+                setAuthError(res.error || 'Google login failed.');
+              }
+            } else {
+              setAuthError('No valid credential found from Google.');
+            }
+          },
+        });
+        googleInitClientRef.current = clientId;
       }
 
-      // 2. Initialize and render button when script and DOM container are ready
-      const initGoogle = () => {
-        if ((window as any).google && document.getElementById('google-signin-btn')) {
-          const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
-          
-          (window as any).google.accounts.id.initialize({
-            client_id: clientId,
-            callback: async (response: any) => {
-              setAuthError('');
-              setAuthSuccess('');
-              if (response.credential) {
-                const res = await googleLogin(response.credential);
-                if (res.success) {
-                  setAuthSuccess('Google login successful!');
-                } else {
-                  setAuthError(res.error || 'Google login failed.');
-                }
-              } else {
-                setAuthError('No valid credential found from Google.');
-              }
-            },
-          });
+      btnContainer.innerHTML = '';
+      gsi.renderButton(btnContainer, {
+        theme: 'outline',
+        size: 'large',
+        type: 'standard',
+        shape: 'rectangular',
+        text: isRegister ? 'signup_with' : 'continue_with',
+        logo_alignment: 'left',
+        width: Math.min(340, Math.max(240, window.innerWidth - 84)),
+      });
+      return true;
+    };
 
-          (window as any).google.accounts.id.renderButton(
-            document.getElementById('google-signin-btn'),
-            { theme: 'outline', size: 'large', type: 'standard', shape: 'rectangular', text: 'signin_with', logo_alignment: 'left', width: 340 }
-          );
-        }
-      };
+    if (initGoogle()) return;
 
-      // Poll check every 300ms until window.google is loaded
-      const pollTimer = setInterval(() => {
-        if ((window as any).google && document.getElementById('google-signin-btn')) {
-          initGoogle();
-          clearInterval(pollTimer);
-        }
-      }, 300);
+    const onLoad = () => {
+      initGoogle();
+    };
+    script.addEventListener('load', onLoad);
 
-      return () => {
+    const pollTimer = setInterval(() => {
+      if (initGoogle()) {
         clearInterval(pollTimer);
-      };
-    }
+      }
+    }, 250);
+
+    return () => {
+      script?.removeEventListener('load', onLoad);
+      clearInterval(pollTimer);
+    };
   }, [customer, isRegister]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -562,190 +598,37 @@ export default function CustomerAccount() {
 
   if (!customer) {
     return (
-      <div className="premium-login-wrapper">
-        {/* Subtle athletic sports energy grid */}
-        <div className="login-athletic-grid"></div>
-
-        {/* 3D Floating Decorative Badges */}
-        <div className="login-deco-badge badge-1" title="Trophy">
-          <Trophy size={22} />
-        </div>
-        <div className="login-deco-badge badge-2" title="Verified Protection">
-          <ShieldCheck size={22} />
-        </div>
-
-        <div className="premium-login-card">
-          {/* Top Racing Gradient Bar */}
-          <div className="login-card-racing-bar"></div>
-
-          {/* Brand Header */}
-          <div className="login-brand-header">
-            <div className="login-brand-icon">
-              <Trophy size={26} strokeWidth={2.4} />
-            </div>
-            <div className="login-brand-text">
-              <div className="login-brand-name">GAZI SPORTS 24</div>
-              <div className="login-brand-tagline">PLAY HARD · SHOP SMART</div>
-            </div>
-          </div>
-
-          {/* Title */}
-          <div className="login-title-block">
-            <h2 className="login-title">
-              {isRegister ? 'Create Account' : 'Welcome Back'}
-            </h2>
-            <p className="login-subtitle">
-              {isRegister ? 'Register to track orders and enjoy member benefits' : 'Sign in to access your orders and account'}
-            </p>
-          </div>
-
-          {authError && (
-            <div className="login-alert login-alert-error">
-              <AlertCircle size={16} />
-              <span>{authError}</span>
-            </div>
-          )}
-
-          {authSuccess && (
-            <div className="login-alert login-alert-success">
-              <CheckCircle2 size={16} />
-              <span>{authSuccess}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleAuthSubmit} className="login-form">
-            {isRegister && (
-              <>
-                <div className="login-field">
-                  <label className="login-label">Full Name *</label>
-                  <div className="login-input-wrap">
-                    <User size={17} className="login-input-icon" />
-                    <input 
-                      type="text" 
-                      required 
-                      value={authName} 
-                      onChange={e => setAuthName(e.target.value)} 
-                      className="login-input" 
-                      placeholder="e.g. Md Tamim" 
-                    />
-                  </div>
-                </div>
-                <div className="login-field">
-                  <label className="login-label">Mobile Number *</label>
-                  <div className="login-input-wrap">
-                    <Phone size={17} className="login-input-icon" />
-                    <input 
-                      type="tel" 
-                      required 
-                      value={authPhone} 
-                      onChange={e => setAuthPhone(e.target.value)} 
-                      className="login-input" 
-                      placeholder="e.g. 017XXXXXXXX" 
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-
-            <div className="login-field">
-              <label className="login-label">Email Address *</label>
-              <div className="login-input-wrap">
-                <Mail size={17} className="login-input-icon" />
-                <input 
-                  type="email" 
-                  required 
-                  value={authEmail} 
-                  onChange={e => setAuthEmail(e.target.value)} 
-                  className="login-input" 
-                  placeholder="example@gmail.com" 
-                />
-              </div>
-            </div>
-
-            <div className="login-field">
-              <label className="login-label">Password *</label>
-              <div className="login-input-wrap">
-                <Lock size={17} className="login-input-icon" />
-                <input 
-                  type={showPassword ? 'text' : 'password'} 
-                  required 
-                  value={authPassword} 
-                  onChange={e => setAuthPassword(e.target.value)} 
-                  className="login-input" 
-                  placeholder="••••••••" 
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="login-password-toggle-btn"
-                  title={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
-            <button type="submit" disabled={authLoading} className="login-submit-btn">
-              {authLoading ? (
-                <>
-                  <Loader2 size={18} className="login-spinner" />
-                  <span>Processing...</span>
-                </>
-              ) : (
-                <>
-                  <span>{isRegister ? 'Create Account' : 'Sign In'}</span>
-                  <ArrowRight size={17} />
-                </>
-              )}
-              <div className="login-btn-shimmer"></div>
-            </button>
-          </form>
-
-          {/* OR Divider */}
-          <div className="login-divider">
-            <span className="login-divider-line"></span>
-            <span className="login-divider-text">OR CONTINUE WITH</span>
-            <span className="login-divider-line"></span>
-          </div>
-
-          {/* Google Sign-In */}
-          <div
-            id="google-signin-btn"
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              width: '100%',
-              minHeight: '44px',
-              borderRadius: '8px',
-              overflow: 'hidden'
-            }}
-          />
-
-          <div className="login-footer-text">
-            {isRegister ? (
-              <>
-                Already have an account?{' '}
-                <button 
-                  onClick={() => { setIsRegister(false); setAuthError(''); setAuthSuccess(''); }}
-                  className="login-switch-btn"
-                >
-                  Sign In
-                </button>
-              </>
-            ) : (
-              <>
-                Don't have an account?{' '}
-                <button 
-                  onClick={() => { setIsRegister(true); setAuthError(''); setAuthSuccess(''); }}
-                  className="login-switch-btn"
-                >
-                  Create Account
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+      <>
+        <SEOMeta
+          title={isRegister ? 'Create Account | Gazi Sports' : 'Customer Login | Gazi Sports'}
+          description={isRegister
+            ? 'Create your Gazi Sports account to track orders, save delivery addresses, and unlock member discounts.'
+            : 'Log in to your Gazi Sports account to view orders, track deliveries, and manage saved addresses.'}
+          slug={isRegister ? 'signup' : 'account'}
+        />
+        <PremiumSplitAuth
+          isRegister={isRegister}
+          onToggleMode={(next) => {
+            setIsRegister(next);
+            setAuthError('');
+            setAuthSuccess('');
+          }}
+          authName={authName}
+          setAuthName={setAuthName}
+          authPhone={authPhone}
+          setAuthPhone={setAuthPhone}
+          authEmail={authEmail}
+          setAuthEmail={setAuthEmail}
+          authPassword={authPassword}
+          setAuthPassword={setAuthPassword}
+          showPassword={showPassword}
+          setShowPassword={setShowPassword}
+          authError={authError}
+          authSuccess={authSuccess}
+          authLoading={authLoading}
+          onSubmit={handleAuthSubmit}
+        />
+      </>
     );
   }
 
@@ -1075,9 +958,9 @@ export default function CustomerAccount() {
                                   <div className="invoice-party-title">Sender</div>
                                   <div className="invoice-party-details">
                                     <b>{config.branding.storeName || 'Gazi Sports'}</b><br />
-                                    Phone: {config.contactInfo.phoneNumber || '01700000000'}<br />
-                                    Email: {config.contactInfo.email || 'support@gazisports.com'}<br />
-                                    Address: Dhaka, Bangladesh
+                                    Phone: {config.contactInfo.phoneNumber || '01724248584'}<br />
+                                    Email: {config.contactInfo.email || 'gazisports24@gmail.com'}<br />
+                                    Address: {config.contactInfo.shopAddress || 'Mirpur 2, National Stadium Gate No 2 , Gazi Sports'}
                                   </div>
                                 </div>
                                 <div>

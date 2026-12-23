@@ -371,6 +371,9 @@ export default function App() {
               <Route path="campaign/:id" element={<CampaignPage />} />
               <Route path="checkout" element={<Checkout />} />
               <Route path="account" element={<CustomerAccount />} />
+              <Route path="login" element={<CustomerAccount initialMode="login" />} />
+              <Route path="signup" element={<CustomerAccount initialMode="signup" />} />
+              <Route path="register" element={<CustomerAccount initialMode="signup" />} />
               <Route path="blogs" element={<BlogList />} />
               <Route path="blog/:slug" element={<BlogDetails />} />
               <Route path="events" element={<EventsPage />} />
@@ -387,7 +390,6 @@ export default function App() {
             {/* Standalone Full-Screen 404 Security Pages */}
             <Route path="/admin/*" element={<NotFound />} />
             <Route path="/admin" element={<NotFound />} />
-            <Route path="/login" element={<NotFound />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

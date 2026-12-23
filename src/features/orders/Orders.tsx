@@ -208,7 +208,7 @@ export default function Orders() {
   const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
   const [editingOrder, setEditingOrder] = useState<typeof orders[0] | null>(null);
 
-  const [formStoreName, setFormStoreName] = useState('GAZI SPORTS 24');
+  const [formStoreName, setFormStoreName] = useState('GAZI SPORTS');
   const [formInvoice, setFormInvoice] = useState('');
   const [formCustomerName, setFormCustomerName] = useState('');
   const [formCustomerPhone, setFormCustomerPhone] = useState('');
@@ -293,7 +293,7 @@ export default function Orders() {
 
   const openCreateModal = () => {
     setModalMode('create');
-    setFormStoreName('GAZI SPORTS 24');
+    setFormStoreName('GAZI SPORTS');
     setFormInvoice(`TR${Math.floor(1000000 + Math.random() * 9000000)}`);
     setFormCustomerName('');
     setFormCustomerPhone('');
@@ -321,7 +321,7 @@ export default function Orders() {
   const openEditModal = async (order: typeof orders[0]) => {
     setModalMode('edit');
     setEditingOrder(order);
-    setFormStoreName(order.storeName || 'GAZI SPORTS 24');
+    setFormStoreName(order.storeName || 'GAZI SPORTS');
     setFormInvoice(order.id);
     setFormCustomerName(order.customer);
     setFormCustomerPhone(order.phone || '');
@@ -590,7 +590,7 @@ export default function Orders() {
             <table class="header-table">
               <tr>
                 <td>
-                  <h1 class="store-name">${order.storeName || 'GAZI SPORTS 24'}</h1>
+                  <h1 class="store-name">${order.storeName || 'GAZI SPORTS'}</h1>
                   <div style="font-size: 13px; color: #64748b; margin-top: 5px;">Reliable & Premium Shopping</div>
                 </td>
                 <td>
@@ -1998,7 +1998,7 @@ export default function Orders() {
                     <div className="form-group">
                       <label className="form-label" style={{ color: '#94a3b8' }}>STORE NAME</label>
                       <select value={formStoreName} onChange={(e) => setFormStoreName(e.target.value)} className="form-select" style={{ background: '#111827', border: '1px solid #1e293b', color: '#fff' }}>
-                        <option value="GAZI SPORTS 24">GAZI SPORTS 24</option>
+                        <option value="GAZI SPORTS">GAZI SPORTS</option>
                       </select>
                     </div>
                     <div className="form-group">

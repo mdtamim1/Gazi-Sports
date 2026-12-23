@@ -53,7 +53,7 @@ export default function CustomPage() {
     <div className="collection-page custom-page">
       <SEOMeta 
         title={activeLink.label} 
-        description={`Read ${activeLink.label} information on Gazi Sports 24.`}
+        description={`Read ${activeLink.label} information on Gazi Sports.`}
         slug={`page/${id}`}
       />
       {/* Breadcrumb */}

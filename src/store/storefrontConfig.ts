@@ -190,12 +190,12 @@ export interface StorefrontConfig {
 
 
 export const DEFAULT_HERO_BANNER: HeroBannerConfig = {
-  mediaType: 'image',
+  mediaType: 'video',
   image: '/assets/main-banner.webp',
   posterImage: '/assets/main-banner.webp',
-  videoUrl: '',
+  videoUrl: '/uploads/hero-fitness-banner.mp4',
   link: '/collection/all',
-  title: 'GAZI SPORTS 24',
+  title: 'GAZI SPORTS',
   subtitle: 'PLAY HARD · SHOP SMART',
   buttonText: 'SHOP NOW',
   buttonLink: '/collection/all',
@@ -216,10 +216,9 @@ const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
 ];
 
 const DEFAULT_CATEGORIES: CategoryConfig[] = [
-  { id: 1, name: 'Trofy', icon: 'Award', count: 2, published: true, sortOrder: 1 },
-  { id: 2, name: 'Gym Equipment', icon: 'Dumbbell', count: 8, published: true, sortOrder: 2 },
-  { id: 3, name: 'Sports', icon: 'Zap', count: 6, published: true, sortOrder: 3 },
-  { id: 4, name: 'Accessories', icon: 'Watch', count: 4, published: true, sortOrder: 4 },
+  { id: 1, name: 'Trofy', icon: 'Award', count: 78, published: true, sortOrder: 1, image: '/uploads/gazisports24-vip-102-model-badminton-sports-medal.webp', useCustomImage: true },
+  { id: 2, name: 'Gym Equipment', icon: 'Dumbbell', count: 109, published: true, sortOrder: 2, image: '/uploads/gazisports24-fitness-push-up-bar-board-9-in-1-multifunctional-foldable.jpg', useCustomImage: true },
+  { id: 3, name: 'Sports', icon: 'Zap', count: 22, published: true, sortOrder: 3, image: '/uploads/gazisports24-malik-fiber-cricket-bat.jpg', useCustomImage: true },
 ];
 
 const DEFAULT_NAV_LINKS: NavLinkItem[] = [
@@ -261,25 +260,25 @@ const DEFAULT_FOOTER_COLUMNS: FooterColumn[] = [
 ];
 
 const DEFAULT_CONTACT_INFO: ContactInfo = {
-  whatsappNumber: '8801321832605',
-  phoneNumber: '01321832605',
+  whatsappNumber: '8801724248584',
+  phoneNumber: '01724248584',
   messengerUrl: 'https://m.me/gazisports',
-  email: 'support@gazisports24.com',
+  email: 'gazisports24@gmail.com',
   facebookUrl: 'https://facebook.com/gazisports',
   tiktokUrl: 'https://tiktok.com/@gazisports',
   instagramUrl: 'https://instagram.com/gazisports',
-  shopLocationMapUrl: '',
-  shopAddress: 'Sector 10, Uttara, Dhaka, Bangladesh',
-  bkashNumber: '01321832605',
-  nagadNumber: '01321832605',
+  shopLocationMapUrl: 'https://maps.google.com/?q=Mirpur+2+National+Stadium+Gate+No+2+Gazi+Sports',
+  shopAddress: 'Mirpur 2, National Stadium Gate No 2 , Gazi Sports',
+  bkashNumber: '01724248584',
+  nagadNumber: '01724248584',
 };
 
 const DEFAULT_BRANDING: StoreBranding = {
-  storeName: 'Gazi Sports 24',
+  storeName: 'Gazi Sports',
   logoTextPrimary: 'Gazi',
-  logoTextSecondary: 'Sports 24',
-  footerDescription: 'Gazi Sports 24 — your one-stop destination for Gym Equipment, Sports Items & Kids Sports Products for the whole family.',
-  copyrightText: '© 2026 Gazi Sports 24. All rights reserved.',
+  logoTextSecondary: 'Sports',
+  footerDescription: 'Gazi Sports — your one-stop destination for Gym Equipment, Sports Items & Kids Sports Products for the whole family.',
+  copyrightText: '© 2026 Gazi Sports. All rights reserved.',
   paymentMethodsText: 'Cash on Delivery • BKash • Rocket • Visa • Mastercard',
 };
 
@@ -312,7 +311,7 @@ const DEFAULT_PRODUCTS: ProductConfig[] = [];
 
 const STORAGE_KEY = 'storefront_config';
 // Cache key for localStorage config persistence (instant load on revisit)
-const CONFIG_CACHE_KEY = 'gazi_sf_instant_cache_v5';
+const CONFIG_CACHE_KEY = 'gazi_sf_instant_cache_v9';
 
 // ============================================================
 // CONFIG MANAGER
@@ -359,9 +358,35 @@ function getDefaultConfig(): StorefrontConfig {
 // CONFIG MIGRATION HELPER
 // ============================================================
 function migrateConfig(parsed: any): any {
-  if (!parsed) if (!parsed.heroBanner) parsed.heroBanner = { ...DEFAULT_HERO_BANNER };
-  return parsed;
+  if (!parsed || typeof parsed !== 'object') return getDefaultConfig();
   const defaults = getDefaultConfig();
+
+  if (!parsed.heroBanner) parsed.heroBanner = { ...DEFAULT_HERO_BANNER };
+
+  // Auto-migrate contactInfo if it contains old placeholder or Uttara address
+  if (!parsed.contactInfo || parsed.contactInfo.phoneNumber === '01321832605' || parsed.contactInfo.shopAddress?.includes('Uttara')) {
+    parsed.contactInfo = { ...DEFAULT_CONTACT_INFO };
+  }
+
+  // Ensure categories are clean (remove old dummy Accessories and ensure proper images)
+  if (parsed.categories && Array.isArray(parsed.categories)) {
+    parsed.categories = parsed.categories
+      .filter((c: any) => c.name && c.name.toLowerCase() !== 'accessories')
+      .map((c: any) => {
+        const defaultCat = DEFAULT_CATEGORIES.find(dc => dc.name.toLowerCase() === c.name.toLowerCase());
+        if (defaultCat) {
+          return {
+            ...defaultCat,
+            ...c,
+            image: c.image || defaultCat.image,
+            useCustomImage: true
+          };
+        }
+        return c;
+      });
+  } else {
+    parsed.categories = [...DEFAULT_CATEGORIES];
+  }
   
   // Auto-migrate navigation links in local storage
   if (parsed.navLinks && Array.isArray(parsed.navLinks)) {
@@ -465,12 +490,22 @@ function migrateConfig(parsed: any): any {
     }));
   }
 
-  // Auto-migrate branding to Gazi Sports 24 if it was previously Tamim Global or Sports Core
+  // Auto-migrate branding to Gazi Sports
   if (parsed.branding) {
     const storeName = parsed.branding.storeName || '';
-    if (storeName === 'Tamim Global' || storeName === 'Sports Core' || storeName === 'SportScoreX' || storeName === 'Gazi Sports') {
-      parsed.branding.footerDescription = 'Gazi Sports 24 means power, play, and joy. Find Gym Equipment, Sports Items, and Kids Sports Products for the whole family.';
-      parsed.branding.copyrightText = '© 2026 Gazi Sports 24. All rights reserved.';
+    if (storeName === 'Tamim Global' || storeName === 'Sports Core' || storeName === 'SportScoreX' || storeName === 'Gazi Sports 24' || !storeName) {
+      parsed.branding.storeName = 'Gazi Sports';
+      parsed.branding.logoTextPrimary = 'Gazi';
+      parsed.branding.logoTextSecondary = 'Sports';
+      parsed.branding.footerDescription = 'Gazi Sports — your one-stop destination for Gym Equipment, Sports Items & Kids Sports Products for the whole family.';
+      parsed.branding.copyrightText = '© 2026 Gazi Sports. All rights reserved.';
+    }
+  }
+
+  // Auto-migrate heroBanner title if it has 24
+  if (parsed.heroBanner) {
+    if (parsed.heroBanner.title === 'GAZI SPORTS 24' || !parsed.heroBanner.title) {
+      parsed.heroBanner.title = 'GAZI SPORTS';
     }
   }
 
@@ -550,7 +585,7 @@ const isLocalDev = window.location.hostname === 'localhost' || window.location.h
 
 const API_BASE = isLocalDev
   ? `${window.location.protocol}//${window.location.hostname}:5000/api/v1`
-  : 'https://api.gazisports24.com/api/v1';
+  : (import.meta.env.VITE_API_URL || 'https://api.gazisportsonline.com/api/v1');
 
 const getAuthHeaders = (): Record<string, string> => {
   const token = localStorage.getItem('admin_token');

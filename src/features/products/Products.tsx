@@ -1212,7 +1212,7 @@ export default function Products() {
                     type="text" 
                     readOnly 
                     className="form-input" 
-                    value={`${window.location.origin.includes('localhost') ? window.location.origin : 'https://gazisports24.com'}/facebook-feed.xml`} 
+                    value={`${window.location.origin.includes('localhost') ? window.location.origin : 'https://gazisportsonline.com'}/facebook-feed.xml`} 
                     style={{ fontFamily: 'var(--font-mono)', fontSize: '12px' }}
                   />
                   <button 
@@ -1220,7 +1220,7 @@ export default function Products() {
                     className="btn btn-primary"
                     style={{ background: '#1877F2', borderColor: '#1877F2', whiteSpace: 'nowrap' }}
                     onClick={() => {
-                      const url = `${window.location.origin.includes('localhost') ? window.location.origin : 'https://gazisports24.com'}/facebook-feed.xml`;
+                      const url = `${window.location.origin.includes('localhost') ? window.location.origin : 'https://gazisportsonline.com'}/facebook-feed.xml`;
                       navigator.clipboard.writeText(url);
                       setCopiedFeed(true);
                       setTimeout(() => setCopiedFeed(false), 2000);
@@ -1241,7 +1241,7 @@ export default function Products() {
               <button 
                 type="button" 
                 className="btn btn-secondary" 
-                onClick={() => window.open(`${window.location.origin.includes('localhost') ? window.location.origin : 'https://gazisports24.com'}/facebook-feed.xml`, '_blank')}
+                onClick={() => window.open(`${window.location.origin.includes('localhost') ? window.location.origin : 'https://gazisportsonline.com'}/facebook-feed.xml`, '_blank')}
               >
                 <ExternalLink size={14} /> View XML Feed
               </button>
